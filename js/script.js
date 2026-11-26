@@ -1,66 +1,109 @@
-// Toggle class active untuk hamburger menu
-const navbarNav = document.querySelector('.navbar-nav');
-// ketika hamburger menu di klik
-document.querySelector('#hamburger-menu').onclick = () => {
-  navbarNav.classList.toggle('right-[-100%]');
-  navbarNav.classList.toggle('right-0');
-};
+import { createElement, useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
 
-// Toggle class active untuk search form
-const searchForm = document.querySelector('.search-form');
-const searchBox = document.querySelector('#search-box');
+function PageInteractions() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
 
-document.querySelector('#search-button').onclick = (e) => {
-  searchForm.classList.toggle('scale-y-0');
-  searchForm.classList.toggle('scale-y-100');
-  searchBox.focus();
-  e.preventDefault();
-};
+  useEffect(() => {
+    const hamburgerButton = document.querySelector('#hamburger-menu');
+    const searchButton = document.querySelector('#search-button');
+    const cartButton = document.querySelector('#shopping-cart-button');
+    const searchBox = document.querySelector('#search-box');
 
-// Toggle class active untuk shopping cart
-const shoppingCart = document.querySelector('.shopping-cart');
-document.querySelector('#shopping-cart-button').onclick = (e) => {
-  shoppingCart.classList.toggle('right-[-100%]');
-  shoppingCart.classList.toggle('right-0');
-  e.preventDefault();
-};
+    const toggleMenu = (event) => {
+      event.preventDefault();
+      setMenuOpen((isOpen) => !isOpen);
+    };
+    const toggleSearch = (event) => {
+      event.preventDefault();
+      setSearchOpen((isOpen) => !isOpen);
+      searchBox?.focus();
+    };
+    const toggleCart = (event) => {
+      event.preventDefault();
+      setCartOpen((isOpen) => !isOpen);
+    };
 
-// Klik di luar elemen
-const hm = document.querySelector('#hamburger-menu');
-const sb = document.querySelector('#search-button');
-const sc = document.querySelector('#shopping-cart-button');
+    hamburgerButton?.addEventListener('click', toggleMenu);
+    searchButton?.addEventListener('click', toggleSearch);
+    cartButton?.addEventListener('click', toggleCart);
 
-document.addEventListener('click', function (e) {
-  if (!hm.contains(e.target) && !navbarNav.contains(e.target)) {
-    navbarNav.classList.remove('right-0');
-    navbarNav.classList.add('right-[-100%]');
-  }
+    const closeOnOutsideClick = (event) => {
+      const target = event.target;
+      const navbarNav = document.querySelector('.navbar-nav');
+      const searchForm = document.querySelector('.search-form');
+      const shoppingCart = document.querySelector('.shopping-cart');
 
-  if (!sb.contains(e.target) && !searchForm.contains(e.target)) {
-    searchForm.classList.remove('scale-y-100');
-    searchForm.classList.add('scale-y-0');
-  }
+      if (!hamburgerButton?.contains(target) && !navbarNav?.contains(target)) {
+        setMenuOpen(false);
+      }
+      if (!searchButton?.contains(target) && !searchForm?.contains(target)) {
+        setSearchOpen(false);
+      }
+      if (!cartButton?.contains(target) && !shoppingCart?.contains(target)) {
+        setCartOpen(false);
+      }
+    };
+    document.addEventListener('click', closeOnOutsideClick);
 
-  if (!sc.contains(e.target) && !shoppingCart.contains(e.target)) {
-    shoppingCart.classList.remove('right-0');
-    shoppingCart.classList.add('right-[-100%]');
-  }
-});
+    const resetForms = () => {
+      document.querySelectorAll('form').forEach((form) => form.reset());
+    };
+    window.addEventListener('beforeunload', resetForms);
 
-window.onbeforeunload = () => {
-  for(const form of document.getElementsByTagName('form')) {
-    form.reset();
-  }
+    return () => {
+      hamburgerButton?.removeEventListener('click', toggleMenu);
+      searchButton?.removeEventListener('click', toggleSearch);
+      cartButton?.removeEventListener('click', toggleCart);
+      document.removeEventListener('click', closeOnOutsideClick);
+      window.removeEventListener('beforeunload', resetForms);
+    };
+  }, []);
+
+  useEffect(() => {
+    const navbarNav = document.querySelector('.navbar-nav');
+    navbarNav?.classList.toggle('right-0', menuOpen);
+    navbarNav?.classList.toggle('right-[-100%]', !menuOpen);
+  }, [menuOpen]);
+
+  useEffect(() => {
+    const searchForm = document.querySelector('.search-form');
+    searchForm?.classList.toggle('scale-y-100', searchOpen);
+    searchForm?.classList.toggle('scale-y-0', !searchOpen);
+  }, [searchOpen]);
+
+  useEffect(() => {
+    const shoppingCart = document.querySelector('.shopping-cart');
+    shoppingCart?.classList.toggle('right-0', cartOpen);
+    shoppingCart?.classList.toggle('right-[-100%]', !cartOpen);
+  }, [cartOpen]);
+
+  useEffect(() => {
+    const revealElements = document.querySelectorAll('.reveal');
+    const revealObserver = new IntersectionObserver(
+      (entries, observer) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('show');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.15 },
+    );
+
+    revealElements.forEach((element) => revealObserver.observe(element));
+    return () => revealObserver.disconnect();
+  }, []);
+
+  return null;
 }
 
-// Scroll reveal
-const revealObserver = new IntersectionObserver((entries, obs) => {
-  entries.forEach((entry) => {
-    if (entry.isIntersecting) {
-      entry.target.classList.add('show');
-      obs.unobserve(entry.target); // sekali aja, nggak ngulang
-    }
-  });
-}, { threshold: 0.15 });
+const rootElement = document.querySelector('#react-interactions');
+if (!rootElement) {
+  throw new Error('React mount point #react-interactions was not found.');
+}
 
-document.querySelectorAll('.reveal').forEach((el) => revealObserver.observe(el));
+createRoot(rootElement).render(createElement(PageInteractions));

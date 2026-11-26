@@ -23,5 +23,9 @@
   "homepage": "https://github.com/raduolatch/Website_CafeDoiku#readme",
   "devDependencies": {
     "vite": "^8.3.4"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }
