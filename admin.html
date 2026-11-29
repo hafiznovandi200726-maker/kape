@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin - Cafe DoiKu</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-neutral-950 p-6 text-white">
+  <main class="mx-auto max-w-5xl">
+    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-700 pb-5">
+      <div>
+        <a class="text-sm text-green-400 hover:underline" href="/">Cafe DoiKu</a>
+        <h1 class="mt-2 text-3xl font-bold">Manajemen User</h1>
+        <p id="current-user" class="mt-1 text-sm text-neutral-300"></p>
+      </div>
+      <button id="logout-button" class="rounded border border-neutral-500 px-4 py-2 hover:bg-neutral-800">Logout</button>
+    </header>
+    <p id="status-message" class="my-5 min-h-6 text-sm" role="status" aria-live="polite">Memuat akun...</p>
+    <section id="users-section" class="hidden overflow-x-auto rounded-lg border border-neutral-700">
+      <table class="w-full min-w-[600px] text-left text-sm">
+        <thead class="bg-neutral-800 text-neutral-200">
+          <tr>
+            <th class="p-3">Nama</th><th class="p-3">Email</th><th class="p-3">Role</th><th class="p-3">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="users-list" class="divide-y divide-neutral-800"></tbody>
+      </table>
+    </section>
+  </main>
+  <script type="module" src="/js/admin.js"></script>
+</body>
+</html>

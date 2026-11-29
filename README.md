@@ -1,0 +1,56 @@
+# Cafe DoiKu
+
+Website Cafe DoiKu dengan API Express dan PostgreSQL untuk autentikasi serta manajemen user admin.
+
+## Setup lokal untuk tim
+
+1. Pastikan Node.js dan PostgreSQL tersedia.
+2. Salin `.env.example` menjadi `.env`, lalu isi `DB_PASSWORD` dengan password PostgreSQL. Atur `DB_HOST`, `DB_PORT`, `DB_USER`, dan `DB_NAME` sesuai koneksi pgAdmin. Untuk demo lokal, kredensial seed pada contoh bisa dipakai; jangan gunakan di deployment.
+3. Anda sudah membuat database `cafedoiku` di pgAdmin. Pilih database tersebut, buka **Tools → Query Tool**, lalu jalankan isi `database/schema.sql`:
+
+   File schema tidak membuat database baru; jalankan pada database `cafedoiku` yang dipilih.
+
+4. Instal dependency dan masukkan 10 akun demo:
+
+   ```sh
+   npm install
+   npm run seed
+   ```
+
+   Seed membuat dua admin dan delapan user. Password admin diambil dari `DEMO_ADMIN_PASSWORD`, password user dari `DEMO_USER_PASSWORD`. Seed aman dijalankan ulang: email yang sudah ada tidak diubah.
+5. Jalankan API dan website di dua terminal:
+
+   ```sh
+   npm run dev:api
+   npm run dev
+   ```
+
+   API berjalan di `http://localhost:3000`; website Vite di `http://localhost:5173`.
+
+Login demo admin: `admin@cafedoiku.test` atau `admin2@cafedoiku.test`, dengan password dari `.env`. Akun user demo: `user1@cafedoiku.test` sampai `user8@cafedoiku.test`, dengan `DEMO_USER_PASSWORD`.
+
+## Endpoint API
+
+Semua endpoint mengembalikan JSON. Login menyimpan JWT pada cookie `HttpOnly`, bukan di local storage. Browser perlu mengirim request dengan credentials, misalnya `fetch('/api/auth/me', { credentials: 'include' })`.
+
+| Method | Endpoint | Akses | Keterangan |
+| --- | --- | --- | --- |
+| POST | `/api/auth/register` | Publik | Daftar user baru; role selalu `user` |
+| POST | `/api/auth/login` | Publik | Login dengan email dan password |
+| POST | `/api/auth/logout` | Publik | Hapus cookie sesi |
+| GET | `/api/auth/me` | Login | Profil user saat ini |
+| GET | `/api/admin/users?page=1&limit=20` | Admin | Daftar user (maksimal 100 per halaman) |
+| PATCH | `/api/admin/users/:id/role` | Admin | Body: `{"role":"admin"}` atau `{"role":"user"}` |
+| DELETE | `/api/admin/users/:id` | Admin | Hapus user |
+| GET | `/api/health` | Publik | Health check |
+
+Percobaan endpoint admin tanpa login ditolak dengan HTTP 401; login sebagai user biasa ditolak dengan HTTP 403. Admin terakhir tidak dapat dihapus atau diturunkan rolenya, dan admin tidak dapat menghapus/menurunkan role akunnya sendiri.
+Halaman demo tersedia di `/login.html` dan `/admin.html`. Untuk deployment, arahkan/reverse-proxy path `/api` ke server Express dan sajikan seluruh file hasil build; halaman admin tetap meminta otorisasi ke API.
+
+## Basis data
+
+- `database/schema.sql`: tabel `users`, `customers`, dan `transactions`; enum PostgreSQL untuk role/status, email user unik, password disimpan sebagai bcrypt hash.
+- `database/queries.sql`: contoh SQL CRUD users, Q-F (lima pelanggan dengan total transaksi completed terbesar), dan Q-J (pelanggan baru per bulan).
+- `backend/seed.js`: membuat 10 akun demo tanpa menyimpan password biasa di database.
+
+Query aplikasi menggunakan parameter PostgreSQL (`$1`, `$2`, ...). Ganti `JWT_SECRET` dengan nilai acak minimal 32 karakter dan ubah kredensial demo sebelum deployment. API menolak start bila secret tidak valid atau koneksi PostgreSQL gagal.

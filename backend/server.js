@@ -1,0 +1,51 @@
+const express = require('express');
+const cors = require('cors');
+const cookieParser = require('cookie-parser');
+const helmet = require('helmet');
+const { rateLimit } = require('express-rate-limit');
+const pool = require('./db');
+const { port, webOrigin } = require('./config');
+const authRoutes = require('./routes/auth');
+const adminRoutes = require('./routes/admin');
+
+const app = express();
+
+app.use(helmet());
+app.use(cors({ origin: webOrigin, credentials: true }));
+app.use(express.json({ limit: '10kb' }));
+app.use(cookieParser());
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+});
+
+app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+app.use('/api/auth', authLimiter, authRoutes);
+app.use('/api/admin', adminRoutes);
+
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  console.error(error);
+  if (error.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Invalid JSON body.' });
+  }
+  if (error.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request body is too large.' });
+  }
+  return res.status(500).json({ error: 'Internal server error.' });
+});
+
+async function start() {
+  await pool.query('SELECT 1');
+  app.listen(port, () => {
+    console.log(`Cafe DoiKu API listening on http://localhost:${port}`);
+  });
+}
+
+start().catch((error) => {
+  console.error('Unable to start API:', error);
+  process.exitCode = 1;
+});
