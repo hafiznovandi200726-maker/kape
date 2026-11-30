@@ -5,6 +5,7 @@
 -- Membutuhkan users dan master_items yang sudah berisi data
 -- =====================================================
 
+
 DO $$
 DECLARE
     i INTEGER;
