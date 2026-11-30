@@ -1,5 +1,7 @@
 # Cafe DoiKu
 
+Panduan tambahan **CRUD Master Menu**, migrasi database, API, hasil pengujian, dan demo UAS tersedia di [docs/CRUD_MASTER.md](docs/CRUD_MASTER.md). Kategori menu terpisah dari kategori jenis pesanan yang sudah ada.
+
 Website Cafe DoiKu dengan API Express dan PostgreSQL untuk autentikasi serta manajemen user admin.
 
 ## Setup lokal untuk tim

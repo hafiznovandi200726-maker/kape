@@ -25,14 +25,14 @@
     </script>
 
     <!-- Alpine -->
-     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 
 
      <!-- app -->
-      <script src="src/app.js"></script>
+      <script type="module" src="/src/app.js"></script>
 
      <!-- scroll reveal -->
       <style>
+        [x-cloak] { display: none !important; }
         .reveal { opacity: 0; transform: translateY(24px); transition: opacity .8s ease, transform .8s ease; }
         .reveal.show { opacity: 1; transform: none; }
         @media (prefers-reduced-motion: reduce) {
@@ -75,7 +75,7 @@
     <div class="shopping-cart absolute right-[-100%] top-full h-screen w-full overflow-y-auto bg-white px-6 text-surface transition-all duration-300 sm:w-[35rem]">
       <template x-for="(item, index) in $store.cart.items" x-keys="index">
       <div class="cart-item relative my-8 flex items-center gap-6 border-b border-dashed border-gray-500 pb-4">
-        <img class="h-16 w-16 rounded-full object-cover" :src="`img/${item.img}`" :alt="item.name">
+        <img class="h-16 w-16 rounded-full object-cover" :src="item.image" :alt="item.name">
         <div class="item-detail">
           <h3 class="pb-2 text-lg" x-text="item.name"></h3>
           <div class="text-sm">
@@ -151,38 +151,42 @@
 
   </section>
   <!-- Menu start -->
-  <section id="menu" class="px-[7%] pb-6 pt-40">
+  <section id="menu" class="px-[7%] pb-6 pt-40" x-data="products">
      <h2 class="mb-8 text-center text-4xl"><span class="text-primary">Menu</span> Andalan Kami</h2>
      <p class="mx-auto max-w-lg text-center text-lg font-light leading-relaxed">Menu andalan kami dibuat dari bahan terbaik, bercita rasa khas, disajikan hangat, lezat, penuh cinta, dan selalu bikin pelanggan ingin kembali lagi</p>
-     <div class="mt-20 flex flex-wrap justify-center gap-8">
-        <div class="menu-card text-center">
-            <img src="img/1.jpg" alt="nasgor" class="mx-auto w-3/5 rounded-full">
-            <h3 class="mt-4 font-bold">- Nasi Goreng -</h3>
-            <p class="mt-1 mb-4">IDR 20K</p>
-        </div>
-         <div class="menu-card text-center">
-            <img src="img/2.jpg" alt="kopi" class="mx-auto w-3/5 rounded-full">
-            <h3 class="mt-4 font-bold">- Kopi -</h3>
-            <p class="mt-1 mb-4">IDR 8K</p>
-        </div>
-         <div class="menu-card text-center">
-            <img src="img/3.jpg" alt="ayam" class="mx-auto w-3/5 rounded-full">
-            <h3 class="mt-4 font-bold">- Ayam Bakar -</h3>
-            <p class="mt-1 mb-4">IDR 20K</p>
-        </div>
-        
+     <p class="mt-6 text-center" x-show="loading" role="status">Memuat menu...</p>
+     <p class="mt-6 text-center text-red-300" x-show="error" x-text="error" x-cloak role="alert"></p>
+     <div class="mt-12 flex flex-wrap justify-center gap-8" x-cloak>
+       <template x-for="item in items.slice(0, 3)" :key="item.id">
+         <a href="#products" class="menu-card w-56 text-center">
+           <img :src="item.image" :alt="item.name" class="mx-auto h-40 w-40 rounded-full object-cover">
+           <h3 class="mt-4 font-bold" x-text="item.name"></h3>
+           <p class="text-sm text-green-400" x-text="item.category_name"></p>
+           <p class="mt-1 mb-4" x-text="rupiah(item.price)"></p>
+         </a>
+       </template>
      </div>
+     <a href="#products" class="mt-6 block text-center text-green-400 hover:underline">Lihat semua menu dan kategori</a>
   </section>
     <!-- Products Section start -->
   <section class="px-[7%] pb-6 pt-40" id="products" x-data="products">
     <h2 class="mb-8 text-center text-4xl"><span class="text-primary">Produk Unggulan</span> Kami</h2>
-
-
-    <div class="mt-16 grid grid-cols-[repeat(auto-fit,minmax(18rem,1fr))] gap-6">
-        <template x-for="(item, index) in items" x-key="index">
+    <div class="mx-auto flex max-w-3xl flex-wrap justify-center gap-4">
+      <label class="flex-1 min-w-48">Cari menu<input type="search" maxlength="100" x-model="search" placeholder="Nama menu..." class="mt-2 block w-full rounded-lg border border-gray-500 bg-neutral-900 p-3"></label>
+      <label class="flex-1 min-w-48">Kategori menu<select x-model="category" class="mt-2 block w-full rounded-lg border border-gray-500 bg-neutral-900 p-3">
+        <option value="">Semua kategori</option>
+        <template x-for="group in categories" :key="group.id"><option :value="group.id" x-text="group.name"></option></template>
+      </select></label>
+      <button type="button" @click="load(true)" :disabled="loading" class="self-end rounded-lg border border-green-700 px-4 py-3 disabled:opacity-50">Muat ulang menu</button>
+    </div>
+    <p x-show="loading" class="mt-8 text-center" role="status">Memuat menu...</p>
+    <p x-show="error" x-text="error" class="mt-8 text-center text-red-300" role="alert" x-cloak></p>
+    <p x-show="!loading && !error && !filteredItems.length" class="mt-8 text-center text-neutral-300" role="status" x-cloak>Tidak ada menu yang sesuai.</p>
+    <div class="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" x-show="!loading && !error" x-cloak>
+        <template x-for="item in filteredItems" :key="item.id">
       <div class="product-card border border-gray-500 p-8 text-center">
         <div class="product-icons flex justify-center gap-2">
-         <a class="m-1 flex h-16 w-16 items-center justify-center rounded-full border border-gray-500 hover:border-primary hover:bg-primary" href="#" @click.prevent="$store.cart.add(item)">
+         <a class="m-1 flex h-16 w-16 items-center justify-center rounded-full border border-gray-500 hover:border-primary hover:bg-primary" href="#" :aria-label="'Tambah ' + item.name + ' ke keranjang'" @click.prevent="$store.cart.add(item)">
               <svg
               width="24"
               height="24"
@@ -197,10 +201,12 @@
           </a>
         </div>
         <div class="product-image py-4">
-          <img class="mx-auto h-64" :src="`img/${item.img}`" :alt="item.name">
+          <img class="mx-auto h-64 w-full object-contain" :src="item.image" :alt="item.name">
         </div>
         <div class="product-content">
           <h3 class="text-2xl" x-text="item.name"></h3>
+          <p class="mt-2 text-sm text-green-400" x-text="item.category_name"></p>
+          <p class="mt-2 text-sm text-neutral-300" x-text="item.description"></p>
           <div class="product-stars p-3 text-2xl text-primary">
             <svg
   width="24"

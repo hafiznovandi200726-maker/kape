@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 256">
+  <rect width="320" height="256" rx="24" fill="#171717"/>
+  <circle cx="160" cy="112" r="54" fill="none" stroke="#017c32" stroke-width="5"/>
+  <circle cx="160" cy="112" r="38" fill="none" stroke="#737373" stroke-width="2"/>
+  <path d="M78 64v36m-10-36v25q0 14 10 14t10-14V64m-10 39v60m164-99v99m0-99q-22 20-15 48h15" fill="none" stroke="#a3a3a3" stroke-width="5" stroke-linecap="round"/>
+  <text x="160" y="210" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#a3a3a3">Foto belum tersedia</text>
+</svg>

@@ -8,6 +8,8 @@ const { port, webOrigin } = require('./config');
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
 const categoryRoutes = require('./routes/categories');
+const itemRoutes = require('./routes/items');
+const catalogRoutes = require('./routes/catalog');
 
 const app = express();
 
@@ -24,7 +26,9 @@ const authLimiter = rateLimit({
 });
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+app.use('/api/catalog', catalogRoutes);
 app.use('/api/auth', authLimiter, authRoutes);
+app.use('/api/admin/items', itemRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/admin/categories', categoryRoutes);
 

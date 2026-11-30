@@ -1,11 +1,47 @@
+import nasiImage from '../img/1.jpg';
+import kopiImage from '../img/2.jpg';
+import ayamImage from '../img/3.jpg';
+import placeholderImage from '../img/menu-placeholder.svg';
+
+const menuImages = { 'nasi goreng': nasiImage, kopi: kopiImage, 'ayam bakar': ayamImage };
+let catalogRequest;
+function fetchCatalog(refresh = false) {
+  if (!catalogRequest || refresh) {
+    catalogRequest = Promise.all(['/api/catalog/items', '/api/catalog/categories'].map(async (url) => {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Menu belum dapat dimuat. Silakan coba lagi.');
+      return response.json();
+    })).catch((error) => { catalogRequest = null; throw error; });
+  }
+  return catalogRequest;
+}
+
 document.addEventListener('alpine:init', () => {
 
   Alpine.data('products', () => ({
-    items: [
-      { id: 1, name: 'Nasi Goreng', img: '1.jpg', price: 20000 },
-      { id: 2, name: 'Kopi', img: '2.jpg', price: 8000 },
-      { id: 3, name: 'Ayam Bakar', img: '3.jpg', price: 20000 },
-    ],
+    items: [],
+    categories: [],
+    category: '',
+    search: '',
+    loading: true,
+    error: '',
+    init() { this.load(); },
+    async load(refresh = false) {
+      this.loading = true;
+      this.error = '';
+      try {
+        const [menu, groups] = await fetchCatalog(refresh);
+        this.items = menu.items.map((item) => ({ ...item, price: Number(item.price),
+          image: menuImages[item.name.toLowerCase()] || placeholderImage }));
+        this.categories = groups.categories;
+        if (!this.categories.some((c) => String(c.id) === String(this.category))) this.category = '';
+      } catch (error) { this.error = error.message; this.items = []; }
+      finally { this.loading = false; }
+    },
+    get filteredItems() {
+      return this.items.filter((item) => (!this.category || String(item.category_id) === String(this.category))
+        && item.name.toLowerCase().includes(this.search.trim().toLowerCase()));
+    },
   }));
 
   Alpine.store('cart', {
@@ -82,3 +118,8 @@ window.rupiah = (number) => {
     minimumFractionDigits: 0,
   }).format(number);
 };
+
+// Muat Alpine setelah listener terdaftar; modul ini juga dibundel oleh Vite.
+const alpineScript = document.createElement('script');
+alpineScript.src = 'https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js';
+document.head.append(alpineScript);
