@@ -16,9 +16,9 @@ module.exports = {
   nodeEnv: process.env.NODE_ENV || 'development',
   webOrigin: process.env.WEB_ORIGIN || 'http://localhost:5173',
   jwtSecret: process.env.JWT_SECRET,
-  database: {
+    database: {
     host: process.env.DB_HOST,
-    port: Number(process.env.DB_PORT || 3306),
+    port: Number(process.env.DB_PORT || 5432),
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME,

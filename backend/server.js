@@ -10,6 +10,7 @@ const adminRoutes = require('./routes/admin');
 const categoryRoutes = require('./routes/categories');
 const itemRoutes = require('./routes/items');
 const catalogRoutes = require('./routes/catalog');
+const transactionRoutes = require('./routes/transactions');
 
 const app = express();
 
@@ -31,6 +32,7 @@ app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/admin/items', itemRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/admin/categories', categoryRoutes);
+app.use('/api/admin/transactions', transactionRoutes);
 
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
@@ -41,7 +43,9 @@ app.use((error, req, res, next) => {
   if (error.type === 'entity.too.large') {
     return res.status(413).json({ error: 'Request body is too large.' });
   }
-  return res.status(500).json({ error: 'Internal server error.' });
+  return res.status(error.status || 500).json({
+  error: error.status ? error.message : 'Internal server error.',
+});
 });
 
 async function start() {
