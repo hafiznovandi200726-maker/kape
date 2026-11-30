@@ -7,6 +7,7 @@ const pool = require('./db');
 const { port, webOrigin } = require('./config');
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
+const categoryRoutes = require('./routes/categories');
 
 const app = express();
 
@@ -25,6 +26,7 @@ const authLimiter = rateLimit({
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/admin/categories', categoryRoutes);
 
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
