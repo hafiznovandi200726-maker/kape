@@ -4,6 +4,8 @@ Panduan tambahan **CRUD Master Menu**, migrasi database, API, hasil pengujian, d
 
 Website Cafe DoiKu dengan API Express dan PostgreSQL untuk autentikasi serta manajemen user admin.
 
+Antarmuka beranda, login, dan admin menggunakan React dengan JSX, dibangun oleh Vite dari `src/main.jsx`, `src/LoginApp.jsx`, dan `src/AdminApp.jsx`. API/backend Express tetap menggunakan JavaScript di folder `backend`.
+
 ## Setup lokal untuk tim
 
 1. Pastikan Node.js dan PostgreSQL tersedia.

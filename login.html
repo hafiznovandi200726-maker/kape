@@ -7,37 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="min-h-screen bg-neutral-950 p-6 text-white">
-  <main class="mx-auto mt-16 max-w-md rounded-xl border border-neutral-700 bg-neutral-900 p-8">
-    <a class="text-sm text-green-400 hover:underline" href="/">← Kembali ke Cafe DoiKu</a>
-    <h1 class="mt-6 text-3xl font-bold">Masuk</h1>
-    <p class="mt-2 text-sm text-neutral-300">Gunakan akun demo admin atau user untuk mencoba proteksi akses.</p>
-    <form id="login-form" class="mt-6 space-y-4">
-      <label class="block text-sm" for="login-email">Email
-        <input id="login-email" name="email" type="email" autocomplete="username" required class="mt-1 w-full rounded border border-neutral-600 bg-neutral-800 p-3 text-white">
-      </label>
-      <label class="block text-sm" for="login-password">Password
-        <input id="login-password" name="password" type="password" autocomplete="current-password" required class="mt-1 w-full rounded border border-neutral-600 bg-neutral-800 p-3 text-white">
-      </label>
-      <button class="w-full rounded bg-green-700 p-3 font-semibold hover:bg-green-600" type="submit">Login</button>
-    </form>
-    <p id="login-message" class="mt-4 min-h-6 text-sm" role="status" aria-live="polite"></p>
-
-    <details class="mt-6 border-t border-neutral-700 pt-4">
-      <summary class="cursor-pointer text-sm text-green-400">Belum punya akun? Daftar</summary>
-      <form id="register-form" class="mt-4 space-y-4">
-        <label class="block text-sm" for="register-name">Nama
-          <input id="register-name" name="name" type="text" minlength="2" maxlength="100" required class="mt-1 w-full rounded border border-neutral-600 bg-neutral-800 p-3 text-white">
-        </label>
-        <label class="block text-sm" for="register-email">Email
-          <input id="register-email" name="email" type="email" maxlength="254" required class="mt-1 w-full rounded border border-neutral-600 bg-neutral-800 p-3 text-white">
-        </label>
-        <label class="block text-sm" for="register-password">Password (minimal 8 karakter)
-          <input id="register-password" name="password" type="password" minlength="8" required class="mt-1 w-full rounded border border-neutral-600 bg-neutral-800 p-3 text-white">
-        </label>
-        <button class="w-full rounded border border-green-600 p-3 font-semibold hover:bg-green-900" type="submit">Buat akun user</button>
-      </form>
-    </details>
-  </main>
-  <script type="module" src="/js/login.js"></script>
+  <div id="root"></div>
+  <script type="module" src="/src/LoginApp.jsx"></script>
 </body>
 </html>

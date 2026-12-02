@@ -2,6 +2,8 @@
 
 Tanggal pengerjaan: 30 November 2026. Implementasi dan pengujian menggunakan PostgreSQL 18 sementara, bukan database kelompok. Tidak ada commit, push, reset database, penghapusan histori, atau perubahan konfigurasi rahasia.
 
+Pembaruan frontend (2 Desember 2026): setelah laporan ini dibuat, seluruh halaman antarmuka pelanggan, login, dan admin dipindahkan ke React JSX. Detail pada bagian analisis awal dan hasil build di bawah merekam kondisi saat laporan 30 November dibuat; backend Express dan API tidak berubah.
+
 ## 1. Analisis awal dan batas tanggung jawab
 
 Git bersih sebelum pengerjaan. Tidak ditemukan AGENTS.md maupun PDF pembagian tugas di proyek/lampiran yang tersedia; lampiran hanya berisi permintaan tugas. Acuan pembagian peran sementara adalah permintaan tersebut dan komentar dalam kode. Seluruh source aplikasi, SQL, README, konfigurasi build, dan tes yang tersedia diperiksa.
