@@ -1,4 +1,5 @@
 require('dotenv').config();
+const fs = require('node:fs');
 
 const requiredVariables = ['DB_HOST', 'DB_USER', 'DB_NAME', 'JWT_SECRET'];
 const missingVariables = requiredVariables.filter((name) => !process.env[name]);
@@ -22,5 +23,14 @@ module.exports = {
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME,
+    ssl: process.env.DB_SSL === 'true'
+      ? {
+        rejectUnauthorized: true,
+        ...(process.env.DB_SSL_CA_FILE
+          ? { ca: fs.readFileSync(process.env.DB_SSL_CA_FILE, 'utf8') }
+          : {}),
+      }
+      : false,
+    connectionTimeoutMillis: 10000,
   },
 };

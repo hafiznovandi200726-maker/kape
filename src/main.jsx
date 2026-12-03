@@ -1,16 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import nasiImage from '../img/1.jpg';
-import kopiImage from '../img/2.jpg';
-import ayamImage from '../img/3.jpg';
 import placeholderImage from '../img/menu-placeholder.svg';
 import { apiRequest, rupiah } from './api';
+import { menuImages, photoSources } from './menu-images';
 
-const menuImages = {
-  'nasi goreng': nasiImage,
-  kopi: kopiImage,
-  'ayam bakar': ayamImage,
-};
+function MenuImage({ item, className }) {
+  return <img src={item.image} alt={item.name} className={className}
+    loading="lazy" decoding="async" width="640" height="480"
+    onError={(event) => {
+      if (!event.currentTarget.dataset.fallback) {
+        event.currentTarget.dataset.fallback = 'true';
+        event.currentTarget.src = placeholderImage;
+      }
+    }} />;
+}
 
 function Icon({ name, className = 'h-6 w-6' }) {
   return (
@@ -21,11 +24,10 @@ function Icon({ name, className = 'h-6 w-6' }) {
   );
 }
 
-function Navbar({ cart, onAdd, onRemove }) {
+function Navbar({ cart, onAdd, onRemove, search, onSearch }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
-  const [search, setSearch] = useState('');
   const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const quantity = cart.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -67,14 +69,14 @@ function Navbar({ cart, onAdd, onRemove }) {
       </div>
 
       <div className={`absolute right-[7%] top-full flex h-16 w-[90%] origin-top items-center bg-white transition-transform md:w-[40rem] ${searchOpen ? 'scale-y-100' : 'scale-y-0'}`}>
-        <input className="h-full w-full p-4 text-lg text-surface outline-none" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="search here..." aria-label="Cari menu" />
+        <input className="h-full w-full p-4 text-lg text-surface outline-none" type="search" value={search} onChange={(event) => onSearch(event.target.value)} placeholder="Cari nama menu..." aria-label="Cari menu" />
         <Icon name="search" className="mr-6 h-6 w-6 text-surface" />
       </div>
 
       <aside className={`absolute ${cartOpen ? 'right-0' : 'right-[-100%]'} top-full h-screen w-full overflow-y-auto bg-white px-6 text-surface transition-all duration-300 sm:w-[35rem]`} aria-label="Keranjang belanja">
         {cart.map((item) => (
           <div key={item.id} className="my-8 flex items-center gap-6 border-b border-dashed border-gray-500 pb-4">
-            <img className="h-16 w-16 rounded-full object-cover" src={item.image} alt={item.name} />
+            <MenuImage item={item} className="h-16 w-16 rounded-full object-cover" />
             <div>
               <h3 className="pb-2 text-lg">{item.name}</h3>
               <div className="text-sm">
@@ -110,18 +112,19 @@ function ProductCard({ item, onAdd }) {
   return (
     <article className="border border-gray-500 p-8 text-center">
       <div className="flex justify-center">
-        <button className="m-1 flex h-16 w-16 items-center justify-center rounded-full border border-gray-500 hover:border-primary hover:bg-primary" type="button" aria-label={`Tambah ${item.name} ke keranjang`} onClick={() => onAdd(item)}>
+        <button className="m-1 flex h-16 w-16 items-center justify-center rounded-full border border-gray-500 enabled:hover:border-primary enabled:hover:bg-primary disabled:cursor-not-allowed disabled:opacity-40" type="button" disabled={!item.is_available} aria-label={item.is_available ? `Tambah ${item.name} ke keranjang` : `${item.name} tidak tersedia`} onClick={() => onAdd(item)}>
           <Icon name="shopping-cart" />
         </button>
       </div>
-      <div className="py-4"><img className="mx-auto h-64 w-full object-contain" src={item.image} alt={item.name} /></div>
+      <div className="py-4"><MenuImage item={item} className="mx-auto aspect-square h-auto w-64 max-w-full rounded-full object-cover" /></div>
       <h3 className="text-2xl">{item.name}</h3>
+      <div className="mt-3 flex flex-wrap justify-center gap-2 text-sm">
+        {item.is_featured && <span className="rounded-full bg-primary px-3 py-1">Menu Andalan</span>}
+        <span className={item.is_available ? 'text-green-400' : 'text-red-300'}>{item.is_available ? 'Tersedia' : 'Tidak tersedia'}</span>
+      </div>
       <p className="mt-2 text-sm text-green-400">{item.category_name}</p>
       <p className="mt-2 text-sm text-neutral-300">{item.description}</p>
-      <div className="flex justify-center gap-1 p-3 text-2xl text-primary" aria-label="Peringkat 5 bintang">
-        {Array.from({ length: 5 }, (_, index) => <Icon key={index} name="star" className="h-5 w-5" />)}
-      </div>
-      <div className="text-lg font-bold">{rupiah(item.price)}</div>
+      <div className="mt-4 text-lg font-bold">{rupiah(item.price)}</div>
     </article>
   );
 }
@@ -129,36 +132,49 @@ function ProductCard({ item, onAdd }) {
 function App() {
   const [items, setItems] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState('');
+  const [reload, setReload] = useState(0);
   const [category, setCategory] = useState('');
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [cart, setCart] = useState([]);
 
-  async function loadCatalog() {
+  useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
-    setError('');
-    try {
-      const [menu, groupResult] = await Promise.all([
-        apiRequest('/api/catalog/items'),
-        apiRequest('/api/catalog/categories'),
-      ]);
-      setItems(menu.items.map((item) => ({
-        ...item,
-        price: Number(item.price),
-        image: menuImages[item.name.toLowerCase()] || placeholderImage,
-      })));
-      setCategories(groupResult.categories);
-      setCategory((selected) => groupResult.categories.some((group) => String(group.id) === String(selected)) ? selected : '');
-    } catch (loadError) {
-      setError(loadError.message);
-      setItems([]);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => { loadCatalog(); }, []);
+    setCatalogError('');
+    Promise.all([
+      apiRequest('/api/catalog/items', { signal: controller.signal }),
+      apiRequest('/api/catalog/categories', { signal: controller.signal }),
+    ]).then(([menu, groups]) => {
+      if (controller.signal.aborted) return;
+      if (!Array.isArray(menu.items) || !Array.isArray(groups.categories)) {
+        throw new Error('Format katalog tidak valid.');
+      }
+      const updated = menu.items.map((item) => {
+        const imageKey = `${item.category_slug}-${item.name.toLowerCase().replaceAll(' ', '-')}`;
+        const photo = photoSources.find((source) => source.name.toLowerCase() === item.name.toLowerCase());
+        const databaseImage = typeof item.image_url === 'string' && /^https:\/\//i.test(item.image_url) ? item.image_url : null;
+        return { ...item, price: Number(item.price), image: databaseImage || menuImages[imageKey] || menuImages[photo?.id] || placeholderImage };
+      });
+      setItems(updated);
+      setCategories(groups.categories);
+      setCategory((selected) => groups.categories.some((group) => String(group.id) === String(selected)) ? selected : '');
+      setCart((current) => current.flatMap((entry) => {
+        const fresh = updated.find((item) => item.id === entry.id && item.is_available);
+        return fresh ? [{ ...fresh, quantity: entry.quantity }] : [];
+      }));
+    }).catch(() => {
+      if (!controller.signal.aborted) {
+        setItems([]);
+        setCart([]);
+        setCatalogError('Menu belum bisa dimuat. Silakan coba lagi.');
+      }
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, [reload]);
 
   useEffect(() => {
     const elements = document.querySelectorAll('.reveal');
@@ -179,6 +195,7 @@ function App() {
     && item.name.toLowerCase().includes(search.trim().toLowerCase())), [items, category, search]);
 
   function addToCart(newItem) {
+    if (!newItem.is_available) return;
     setCart((current) => {
       const existing = current.find((item) => item.id === newItem.id);
       if (!existing) return [...current, { ...newItem, quantity: 1 }];
@@ -195,7 +212,7 @@ function App() {
 
   return (
     <div className="bg-surface text-white">
-      <Navbar cart={cart} onAdd={addToCart} onRemove={removeFromCart} />
+      <Navbar cart={cart} onAdd={addToCart} onRemove={removeFromCart} search={search} onSearch={(value) => { setSearch(value); document.getElementById('products')?.scrollIntoView(); }} />
       <section id="home" className="relative flex min-h-screen items-center bg-[url('/img/Hero.png')] bg-cover bg-center bg-no-repeat after:absolute after:bottom-0 after:block after:h-1/3 after:w-full after:bg-gradient-to-t after:from-surface after:to-transparent">
         <main className="relative z-10 max-w-4xl px-[7%]">
           <h1 className="text-5xl font-bold leading-tight drop-shadow-lg md:text-7xl">Malming bareng <span className="text-primary">Doi</span> gas di Doi<span className="text-primary">Ku</span></h1>
@@ -220,36 +237,37 @@ function App() {
         <h2 className="mb-8 text-center text-4xl"><span className="text-primary">Menu</span> Andalan Kami</h2>
         <p className="mx-auto max-w-lg text-center text-lg font-light leading-relaxed">Menu andalan kami dibuat dari bahan terbaik, bercita rasa khas, disajikan hangat, lezat, penuh cinta, dan selalu bikin pelanggan ingin kembali lagi</p>
         {loading && <p className="mt-6 text-center" role="status">Memuat menu...</p>}
-        {error && <p className="mt-6 text-center text-red-300" role="alert">{error}</p>}
-        {!loading && !error && <div className="mt-12 flex flex-wrap justify-center gap-8">
-          {items.slice(0, 3).map((item) => (
+        {catalogError && <p className="mt-6 text-center text-red-300" role="alert">{catalogError}</p>}
+        <div className="mt-12 flex flex-wrap justify-center gap-8">
+          {items.filter((item) => item.is_featured).map((item) => (
             <a key={item.id} href="#products" className="w-56 text-center">
-              <img src={item.image} alt={item.name} className="mx-auto h-40 w-40 rounded-full object-cover" />
+              <MenuImage item={item} className="mx-auto h-40 w-40 rounded-full object-cover" />
               <h3 className="mt-4 font-bold">{item.name}</h3>
               <p className="text-sm text-green-400">{item.category_name}</p>
               <p className="mb-4 mt-1">{rupiah(item.price)}</p>
             </a>
           ))}
-        </div>}
+        </div>
         <a href="#products" className="mt-6 block text-center text-green-400 hover:underline">Lihat semua menu dan kategori</a>
       </section>
 
       <section id="products" className="px-[7%] pb-6 pt-40">
-        <h2 className="mb-8 text-center text-4xl"><span className="text-primary">Produk Unggulan</span> Kami</h2>
+        <h2 className="mb-8 text-center text-4xl"><span className="text-primary">Semua Produk</span> Kami</h2>
+        <p className="mb-6 text-center text-sm text-neutral-300">Foto referensi menu; penyajian di kafe dapat berbeda.</p>
         <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-4">
           <label className="min-w-48 flex-1">Cari menu<input type="search" maxLength="100" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nama menu..." className="mt-2 block w-full rounded-lg border border-gray-500 bg-neutral-900 p-3" /></label>
           <label className="min-w-48 flex-1">Kategori menu<select value={category} onChange={(event) => setCategory(event.target.value)} className="mt-2 block w-full rounded-lg border border-gray-500 bg-neutral-900 p-3">
             <option value="">Semua kategori</option>
             {categories.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
           </select></label>
-          <button type="button" onClick={loadCatalog} disabled={loading} className="self-end rounded-lg border border-green-700 px-4 py-3 disabled:opacity-50">Muat ulang menu</button>
         </div>
+        <div className="mt-4 text-center"><button type="button" disabled={loading} onClick={() => setReload((value) => value + 1)} className="rounded-lg border border-primary px-4 py-2 disabled:opacity-50">Muat ulang menu</button></div>
         {loading && <p className="mt-8 text-center" role="status">Memuat menu...</p>}
-        {error && <p className="mt-8 text-center text-red-300" role="alert">{error}</p>}
-        {!loading && !error && filteredItems.length === 0 && <p className="mt-8 text-center text-neutral-300" role="status">Tidak ada menu yang sesuai.</p>}
-        {!loading && !error && <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {catalogError && <p className="mt-8 text-center text-red-300" role="alert">{catalogError}</p>}
+        {!loading && !catalogError && filteredItems.length === 0 && <p className="mt-8 text-center text-neutral-300" role="status">Tidak ada menu yang sesuai.</p>}
+        <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {filteredItems.map((item) => <ProductCard key={item.id} item={item} onAdd={addToCart} />)}
-        </div>}
+        </div>
       </section>
 
       <section id="hubungi" className="px-[7%] pb-6 pt-40">

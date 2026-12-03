@@ -43,7 +43,7 @@ function LoginApp() {
     <main className="mx-auto mt-16 max-w-md rounded-xl border border-neutral-700 bg-neutral-900 p-8">
       <a className="text-sm text-green-400 hover:underline" href="/">← Kembali ke Cafe DoiKu</a>
       <h1 className="mt-6 text-3xl font-bold">Masuk</h1>
-      <p className="mt-2 text-sm text-neutral-300">Gunakan akun demo admin atau user untuk mencoba proteksi akses.</p>
+      <p className="mt-2 text-sm text-neutral-300"></p>
       <form className="mt-6 space-y-4" onSubmit={(event) => submit(event, 'login')}>
         <label className="block text-sm" htmlFor="login-email">Email
           <input id="login-email" name="email" type="email" autoComplete="username" required className="mt-1 w-full rounded border border-neutral-600 bg-neutral-800 p-3 text-white" />

@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const pool = require('../db');
 const { jwtSecret } = require('../config');
+const { source, accountTable, isAdminRole } = require('../auth-source');
 
 const cookieName = 'cafedoiku_token';
 
@@ -13,8 +14,11 @@ async function authenticate(req, res, next) {
 
   try {
     const payload = jwt.verify(token, jwtSecret);
+    if (payload.account_source !== source && !(source === 'users' && !payload.account_source)) {
+      return res.status(401).json({ error: 'Authentication required.' });
+    }
     const { rows: users } = await pool.query(
-      'SELECT id, name, email, role, created_at FROM users WHERE id = $1',
+      `SELECT id, name, email, role, created_at FROM ${accountTable} WHERE id = $1`,
       [payload.sub],
     );
 
@@ -34,7 +38,7 @@ async function authenticate(req, res, next) {
 }
 
 function requireAdmin(req, res, next) {
-  if (req.user.role !== 'admin') {
+  if (!isAdminRole(req.user.role)) {
     return res.status(403).json({ error: 'Admin access required.' });
   }
 

@@ -5,6 +5,7 @@ const pool = require('../db');
 const { jwtSecret, nodeEnv } = require('../config');
 const { authenticate, cookieName } = require('../middleware/auth');
 const { isValidLogin, isValidRegistration } = require('../validation');
+const { source, accountTable, isAdminRole } = require('../auth-source');
 
 const router = express.Router();
 const cookieOptions = {
@@ -16,7 +17,7 @@ const cookieOptions = {
 };
 
 function issueToken(userId) {
-  return jwt.sign({}, jwtSecret, { subject: String(userId), expiresIn: '8h' });
+  return jwt.sign({ account_source: source }, jwtSecret, { subject: String(userId), expiresIn: '8h' });
 }
 
 function publicUser(user) {
@@ -26,10 +27,15 @@ function publicUser(user) {
     email: user.email,
     role: user.role,
     created_at: user.created_at,
+    can_access_admin: isAdminRole(user.role),
+    management_schema: source === 'users' ? 'legacy' : 'supabase',
   };
 }
 
 router.post('/register', async (req, res, next) => {
+  if (source === 'admins') {
+    return res.status(403).json({ error: 'Akun admin dibuat oleh pengelola, bukan melalui pendaftaran publik.' });
+  }
   const { name, email, password } = req.body || {};
 
   if (!isValidRegistration({ name, email, password })) {
@@ -69,7 +75,7 @@ router.post('/login', async (req, res, next) => {
 
   try {
     const { rows: users } = await pool.query(
-      'SELECT id, name, email, role, password_hash, created_at FROM users WHERE email = $1',
+      `SELECT id, name, email, role, password_hash, created_at FROM ${accountTable} WHERE email = $1`,
       [email.trim().toLowerCase()],
     );
     const user = users[0];

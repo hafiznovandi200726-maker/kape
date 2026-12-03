@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { apiRequest, rupiah } from './api';
+import AnalyticsDashboard from './AnalyticsDashboard';
 
 const emptyItem = {
   name: '',
@@ -181,11 +182,14 @@ function AdminApp() {
       .then(async ({ user }) => {
         if (!active) return;
         setCurrentUser(user);
-        if (user.role !== 'admin') {
+        if (!(user.can_access_admin ?? user.role === 'admin')) {
           setStatus('Akses ditolak: akun ini bukan admin.');
           setStatusError(true);
           return;
         }
+        setAuthorized(true);
+        setStatus('Akses admin terverifikasi.');
+        if (user.management_schema === 'supabase') return;
         const [userResult, categoryResult, menuCategoryResult, itemResult] = await Promise.all([
           apiRequest('/api/admin/users'),
           apiRequest('/api/admin/categories'),
@@ -331,14 +335,17 @@ function AdminApp() {
   return (
     <main className="mx-auto max-w-5xl">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-700 pb-5">
-        <div><a className="text-sm text-green-400 hover:underline" href="/">Cafe DoiKu</a><h1 className="mt-2 text-3xl font-bold">Manajemen User</h1>{currentUser && <p className="mt-1 text-sm text-neutral-300">Masuk sebagai {currentUser.name} ({currentUser.role})</p>}</div>
+        <div><a className="text-sm text-green-400 hover:underline" href="/">Cafe DoiKu</a><h1 className="mt-2 text-3xl font-bold">Dashboard Admin</h1>{currentUser && <p className="mt-1 text-sm text-neutral-300">Masuk sebagai {currentUser.name} ({currentUser.role})</p>}</div>
         <button type="button" onClick={logout} className="rounded border border-neutral-500 px-4 py-2 hover:bg-neutral-800">Logout</button>
       </header>
       <StatusMessage message={status} error={statusError} />
       {authorized && <>
+        <AnalyticsDashboard />
+        {currentUser.management_schema !== 'supabase' && <>
         <UsersPanel users={users} currentUserId={currentUser?.id} onUpdateRole={updateRole} onDelete={deleteUser} />
         <CategoriesPanel categories={categories} onAdd={addCategory} onUpdate={updateCategory} onDelete={deleteCategory} />
         <ItemsPanel items={items} categories={menuCategories} onRefresh={() => refreshItems().catch((error) => { setStatus(error.message); setStatusError(true); })} onOpen={openItemEditor} onDelete={deleteItem} filter={filter} setFilter={setFilter} />
+        </>}
       </>}
       {itemEditor && <ItemEditor item={itemEditor} categories={menuCategories} busy={itemBusy} onClose={() => setItemEditor(null)} onSave={saveItem} />}
     </main>
