@@ -1,4 +1,5 @@
 node_modules/
+
 # Environment files at any directory depth (including local/production variants)
 .env
 .env.*
