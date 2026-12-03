@@ -16,13 +16,22 @@ function parseName(body) {
   return name.length >= 1 && name.length <= 50 ? name : null;
 }
 
+function toSlug(name) {
+  return name
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-');
+}
+
 router.get('/', async (req, res, next) => {
   try {
     const { rows } = await pool.query(
-      `SELECT c.id, c.name, c.created_at, COUNT(t.id)::int AS transaction_count
+      `SELECT c.id, c.name, c.slug, COUNT(p.id)::int AS product_count
        FROM categories AS c
-       LEFT JOIN transactions AS t ON t.category_id = c.id
-       GROUP BY c.id, c.name, c.created_at
+       LEFT JOIN products AS p ON p.category_id = c.id
+       GROUP BY c.id, c.name, c.slug
        ORDER BY c.name`,
     );
     return res.json({ categories: rows, total: rows.length });
@@ -38,15 +47,20 @@ router.post('/', async (req, res, next) => {
     return res.status(400).json({ error: 'Category name is required (1-50 characters).' });
   }
 
+  const slug = toSlug(name);
+  if (!slug) {
+    return res.status(400).json({ error: 'Category name must contain valid letters or numbers.' });
+  }
+
   try {
     const { rows } = await pool.query(
-      'INSERT INTO categories (name) VALUES ($1) RETURNING id, name, created_at',
-      [name],
+      'INSERT INTO categories (name, slug) VALUES ($1, $2) RETURNING id, name, slug',
+      [name, slug],
     );
     return res.status(201).json({ category: rows[0] });
   } catch (error) {
     if (error.code === '23505') {
-      return res.status(409).json({ error: 'Category name already exists.' });
+      return res.status(409).json({ error: 'Category name or slug already exists.' });
     }
     return next(error);
   }
@@ -60,10 +74,15 @@ router.put('/:id', async (req, res, next) => {
     return res.status(400).json({ error: 'A valid category id and name (1-50 characters) are required.' });
   }
 
+  const slug = toSlug(name);
+  if (!slug) {
+    return res.status(400).json({ error: 'Category name must contain valid letters or numbers.' });
+  }
+
   try {
     const { rows } = await pool.query(
-      'UPDATE categories SET name = $1 WHERE id = $2 RETURNING id, name, created_at',
-      [name, categoryId],
+      'UPDATE categories SET name = $1, slug = $2 WHERE id = $3 RETURNING id, name, slug',
+      [name, slug, categoryId],
     );
 
     if (rows.length === 0) {
@@ -73,7 +92,7 @@ router.put('/:id', async (req, res, next) => {
     return res.json({ category: rows[0] });
   } catch (error) {
     if (error.code === '23505') {
-      return res.status(409).json({ error: 'Category name already exists.' });
+      return res.status(409).json({ error: 'Category name or slug already exists.' });
     }
     return next(error);
   }
@@ -96,7 +115,7 @@ router.delete('/:id', async (req, res, next) => {
     return res.json({ message: 'Category deleted.' });
   } catch (error) {
     if (error.code === '23503') {
-      return res.status(409).json({ error: 'Category is still used by transactions and cannot be deleted.' });
+      return res.status(409).json({ error: 'Category is still used by products and cannot be deleted.' });
     }
     return next(error);
   }

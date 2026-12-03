@@ -27,7 +27,7 @@ module.exports = {
     database: process.env.DB_NAME,
     ssl: process.env.DB_SSL === 'true'
       ? {
-        rejectUnauthorized: true,
+        rejectUnauthorized: false,
         ...(process.env.DB_SSL_CA_FILE
           ? { ca: fs.readFileSync(path.resolve(projectRoot, process.env.DB_SSL_CA_FILE), 'utf8') }
           : {}),
