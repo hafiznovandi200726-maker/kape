@@ -1,29 +1,56 @@
+
 export async function apiRequest(path, options = {}) {
-  const response = await fetch(path, { ...options, credentials: 'include' });
-  const contentType = response.headers.get('content-type') || '';
-  const result = response.status === 204
-    ? {}
-    : contentType.includes('application/json')
-      ? await response.json()
-      : {};
+    const response = await fetch(path, {
+        ...options,
+        credentials: 'include'
+    });
 
-  if (!response.ok) {
-    const error = new Error(result.error || `Permintaan gagal (HTTP ${response.status}).`);
-    error.status = response.status;
-    throw error;
-  }
+    const contentType = response.headers.get('content-type') || '';
 
-  if (response.status !== 204 && !contentType.includes('application/json')) {
-    throw new Error('API mengembalikan respons dengan format yang tidak valid.');
-  }
+    const result = response.status === 204
+        ? {}
+        : contentType.includes('application/json')
+            ? await response.json()
+            : {};
 
-  return result;
+    if (!response.ok) {
+        const error = new Error(
+            result.error ||
+            result.message ||
+            `Permintaan gagal (HTTP ${response.status}).`
+        );
+
+        error.status = response.status;
+        throw error;
+    }
+
+    if (
+        response.status !== 204 &&
+        !contentType.includes('application/json')
+    ) {
+        throw new Error(
+            'API mengembalikan respons dengan format yang tidak valid.'
+        );
+    }
+
+    return result;
 }
 
 export function rupiah(value) {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    minimumFractionDigits: 0,
-  }).format(value);
+    return new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        minimumFractionDigits: 0,
+    }).format(value);
+}
+
+// Fungsi baru untuk menyimpan pesanan
+export async function simpanPesanan(dataPesanan) {
+    return await apiRequest('/api/pesanan', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(dataPesanan)
+    });
 }

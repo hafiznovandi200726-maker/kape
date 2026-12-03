@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import placeholderImage from '../img/menu-placeholder.svg';
-import { apiRequest, rupiah } from './api';
+import {apiRequest,rupiah,simpanPesanan} from './api';
 import { menuImages, photoSources } from './menu-images';
 
 function MenuImage({ item, className }) {
@@ -24,12 +24,30 @@ function Icon({ name, className = 'h-6 w-6' }) {
   );
 }
 
-function Navbar({ cart, onAdd, onRemove, search, onSearch }) {
+
+function Navbar({
+  cart,
+  onAdd,
+  onRemove,
+  search,
+  onSearch,
+  onCheckout,
+  checkoutLoading
+}) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
-  const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const quantity = cart.reduce((sum, item) => sum + item.quantity, 0);
+
+  const [customerName, setCustomerName] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('tunai');
+
+  const total = cart.reduce(
+    (sum, item) => sum + item.price * item.quantity, 0
+  );
+
+  const quantity = cart.reduce(
+    (sum, item) => sum + item.quantity, 0
+  );
 
   useEffect(() => {
     function closeOnOutsideClick(event) {
@@ -41,12 +59,19 @@ function Navbar({ cart, onAdd, onRemove, search, onSearch }) {
     }
 
     document.addEventListener('click', closeOnOutsideClick);
-    return () => document.removeEventListener('click', closeOnOutsideClick);
+
+    return () => {
+      document.removeEventListener('click', closeOnOutsideClick);
+    };
   }, []);
 
   return (
     <nav className="navbar fixed inset-x-0 top-0 z-50 flex items-center justify-between border-b border-primary bg-black/80 px-[7%] py-5">
-      <a href="#" className="text-2xl font-bold">Kafe Doi<span className="text-primary">KU</span>.</a>
+
+      <a href="#" className="text-2xl font-bold">
+        Kafe Doi<span className="text-primary">KU</span>.
+      </a>
+
       <div className={`absolute ${menuOpen ? 'right-0' : 'right-[-100%]'} top-full flex h-screen w-72 flex-col bg-white transition-all duration-300 md:static md:h-auto md:w-auto md:flex-row md:gap-8 md:bg-transparent`}>
         {[
           ['Home', '#home'],
@@ -55,54 +80,152 @@ function Navbar({ cart, onAdd, onRemove, search, onSearch }) {
           ['Produk', '#products'],
           ['Kontak', '#contact'],
         ].map(([label, href]) => (
-          <a key={href} className="m-6 text-xl text-surface hover:text-primary md:m-0 md:text-base md:text-white" href={href} onClick={() => setMenuOpen(false)}>{label}</a>
+          <a
+            key={href}
+            className="m-6 text-xl text-surface hover:text-primary md:m-0 md:text-base md:text-white"
+            href={href}
+            onClick={() => setMenuOpen(false)}
+          >
+            {label}
+          </a>
         ))}
       </div>
+
       <div className="flex items-center gap-4">
-        <a className="rounded-md border border-primary px-3 py-1 text-sm hover:bg-primary" href="/login.html">Login</a>
-        <button type="button" className="hover:text-primary" aria-label="Cari" onClick={() => setSearchOpen(!searchOpen)}><Icon name="search" /></button>
-        <button type="button" className="relative hover:text-primary" aria-label="Keranjang" onClick={() => setCartOpen(!cartOpen)}>
-          <Icon name="shopping-cart" />
-          {quantity > 0 && <span className="absolute -right-3 -top-2 rounded-md bg-red-600 px-1.5 text-xs">{quantity}</span>}
+
+        <a className="rounded-md border border-primary px-3 py-1 text-sm hover:bg-primary" href="/login.html">
+          Login
+        </a>
+
+        <button type="button" onClick={() => setSearchOpen(!searchOpen)}>
+          <Icon name="search" />
         </button>
-        <button type="button" className="md:hidden" aria-label="Buka menu" onClick={() => setMenuOpen(!menuOpen)}><Icon name="menu" /></button>
+
+        <button type="button" onClick={() => setCartOpen(!cartOpen)}>
+          <Icon name="shopping-cart" />
+          {quantity > 0 && (
+            <span className="absolute rounded-md bg-red-600 px-1.5 text-xs">
+              {quantity}
+            </span>
+          )}
+        </button>
+
+        <button type="button" className="md:hidden" onClick={() => setMenuOpen(!menuOpen)}>
+          <Icon name="menu" />
+        </button>
       </div>
 
-      <div className={`absolute right-[7%] top-full flex h-16 w-[90%] origin-top items-center bg-white transition-transform md:w-[40rem] ${searchOpen ? 'scale-y-100' : 'scale-y-0'}`}>
-        <input className="h-full w-full p-4 text-lg text-surface outline-none" type="search" value={search} onChange={(event) => onSearch(event.target.value)} placeholder="Cari nama menu..." aria-label="Cari menu" />
+      <div className={`absolute right-[7%] top-full flex h-16 w-[90%] items-center bg-white md:w-[40rem] ${searchOpen ? 'scale-y-100' : 'scale-y-0'}`}>
+        <input
+          className="h-full w-full p-4 text-lg text-surface outline-none"
+          type="search"
+          value={search}
+          onChange={(event) => onSearch(event.target.value)}
+          placeholder="Cari nama menu..."
+        />
         <Icon name="search" className="mr-6 h-6 w-6 text-surface" />
       </div>
 
-      <aside className={`absolute ${cartOpen ? 'right-0' : 'right-[-100%]'} top-full h-screen w-full overflow-y-auto bg-white px-6 text-surface transition-all duration-300 sm:w-[35rem]`} aria-label="Keranjang belanja">
+      <aside
+        className={`absolute ${cartOpen ? 'right-0' : 'right-[-100%]'} top-full h-screen w-full overflow-y-auto bg-white px-6 text-surface transition-all duration-300 sm:w-[35rem]`}
+      >
+
         {cart.map((item) => (
           <div key={item.id} className="my-8 flex items-center gap-6 border-b border-dashed border-gray-500 pb-4">
             <MenuImage item={item} className="h-16 w-16 rounded-full object-cover" />
+
             <div>
               <h3 className="pb-2 text-lg">{item.name}</h3>
+
               <div className="text-sm">
                 {rupiah(item.price)} &times;
-                <button className="mx-2 bg-surface px-1.5 font-bold text-white" type="button" aria-label={`Kurangi ${item.name}`} onClick={() => onRemove(item.id)}>&minus;</button>
+
+                <button
+                  className="mx-2 bg-surface px-1.5 font-bold text-white"
+                  type="button"
+                  onClick={() => onRemove(item.id)}
+                >
+                  &minus;
+                </button>
+
                 {item.quantity}
-                <button className="mx-2 bg-surface px-1.5 font-bold text-white" type="button" aria-label={`Tambah ${item.name}`} onClick={() => onAdd(item)}>&plus;</button>
+
+                <button
+                  className="mx-2 bg-surface px-1.5 font-bold text-white"
+                  type="button"
+                  onClick={() => onAdd(item)}
+                >
+                  &plus;
+                </button>
+
                 &equals; {rupiah(item.price * item.quantity)}
               </div>
             </div>
           </div>
         ))}
+
         {cart.length === 0
           ? <h4 className="mt-4 text-center text-xl">Cart is Empty</h4>
-          : <h4 className="text-center text-xl">Total : {rupiah(total)}</h4>}
+          : <h4 className="text-center text-xl">Total : {rupiah(total)}</h4>
+        }
+
         {cart.length > 0 && (
           <div className="mt-4 flex w-full justify-center border-t border-dashed border-surface p-4">
-            <form className="w-full text-center" action="">
-              <h5 className="text-base">Customer Detail</h5>
-              <label className="my-4 flex items-center justify-between gap-2">Name<input className="w-3/4 bg-white p-1 text-base" type="text" name="name" /></label>
-              <label className="my-4 flex items-center justify-between gap-2">Email<input className="w-3/4 bg-white p-1 text-base" type="email" name="email" /></label>
-              <label className="my-4 flex items-center justify-between gap-2">Telepon<input className="w-3/4 bg-white p-1 text-base" type="number" name="phone" autoComplete="off" /></label>
-              <button className="my-4 rounded-full bg-primary px-4 py-1.5 text-base font-bold text-white" type="submit">Checkout</button>
+
+            <form
+              className="w-full text-center"
+              onSubmit={(event) => {
+                event.preventDefault();
+
+                onCheckout({
+                  nama_pelanggan: customerName,
+                  metode_pembayaran: paymentMethod
+                });
+              }}
+            >
+
+              <h5 className="text-base font-bold">
+                Customer Detail
+              </h5>
+
+              <label className="my-4 flex items-center justify-between gap-2">
+                Nama
+                <input
+                  className="w-3/4 bg-white p-2 text-base"
+                  type="text"
+                  value={customerName}
+                  onChange={(event) => setCustomerName(event.target.value)}
+                  placeholder="Masukkan nama"
+                  maxLength={100}
+                  required
+                />
+              </label>
+
+              <label className="my-4 flex items-center justify-between gap-2">
+                Pembayaran
+                <select
+                  className="w-3/4 bg-white p-2 text-base"
+                  value={paymentMethod}
+                  onChange={(event) => setPaymentMethod(event.target.value)}
+                >
+                  <option value="tunai">Tunai</option>
+                  <option value="qris">QRIS</option>
+                  <option value="transfer">Transfer</option>
+                </select>
+              </label>
+
+              <button
+                className="my-4 rounded-full bg-primary px-4 py-2 text-base font-bold text-white disabled:opacity-50"
+                type="submit"
+                disabled={checkoutLoading}
+              >
+                {checkoutLoading ? 'Memproses...' : 'Bayar Sekarang'}
+              </button>
+
             </form>
           </div>
         )}
+
       </aside>
     </nav>
   );
@@ -138,6 +261,7 @@ function App() {
   const [category, setCategory] = useState('');
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState([]);
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -210,9 +334,64 @@ function App() {
     }));
   }
 
+
+async function handleCheckout(customer) {
+    if (cart.length === 0) {
+        alert('Keranjang masih kosong!');
+        return;
+    }
+
+    if (!customer.nama_pelanggan.trim()) {
+        alert('Nama pelanggan wajib diisi!');
+        return;
+    }
+
+    setCheckoutLoading(true);
+
+    try {
+        const dataPesanan = {
+            nama_pelanggan: customer.nama_pelanggan,
+            metode_pembayaran: customer.metode_pembayaran,
+
+            items: cart.map(item => ({
+                id_menu: item.id,
+                jumlah: item.quantity
+            }))
+        };
+
+        const hasil = await simpanPesanan(dataPesanan);
+
+        alert(
+            'Pesanan berhasil disimpan!\n' +
+            'ID Pesanan: ' + hasil.data.id_pesanan + '\n' +
+            'Total: ' + rupiah(hasil.data.total_harga)
+        );
+
+        setCart([]);
+
+    } catch (error) {
+        console.error('Checkout gagal:', error);
+        alert(error.message || 'Gagal menyimpan pesanan!');
+    } finally {
+        setCheckoutLoading(false);
+    }
+}
+
+
   return (
     <div className="bg-surface text-white">
-      <Navbar cart={cart} onAdd={addToCart} onRemove={removeFromCart} search={search} onSearch={(value) => { setSearch(value); document.getElementById('products')?.scrollIntoView(); }} />
+      <Navbar
+  cart={cart}
+  onAdd={addToCart}
+  onRemove={removeFromCart}
+  search={search}
+  onSearch={(value) => {
+    setSearch(value);
+    document.getElementById('products')?.scrollIntoView();
+  }}
+  onCheckout={handleCheckout}
+  checkoutLoading={checkoutLoading}
+/>
       <section id="home" className="relative flex min-h-screen items-center bg-[url('/img/Hero.png')] bg-cover bg-center bg-no-repeat after:absolute after:bottom-0 after:block after:h-1/3 after:w-full after:bg-gradient-to-t after:from-surface after:to-transparent">
         <main className="relative z-10 max-w-4xl px-[7%]">
           <h1 className="text-5xl font-bold leading-tight drop-shadow-lg md:text-7xl">Malming bareng <span className="text-primary">Doi</span> gas di Doi<span className="text-primary">Ku</span></h1>
