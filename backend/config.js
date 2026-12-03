@@ -1,5 +1,7 @@
-require('dotenv').config();
+require('dotenv').config({ path: require('node:path').resolve(__dirname, '../.env') });
 const fs = require('node:fs');
+const path = require('node:path');
+const projectRoot = path.resolve(__dirname, '..');
 
 const requiredVariables = ['DB_HOST', 'DB_USER', 'DB_NAME', 'JWT_SECRET'];
 const missingVariables = requiredVariables.filter((name) => !process.env[name]);
@@ -27,7 +29,7 @@ module.exports = {
       ? {
         rejectUnauthorized: true,
         ...(process.env.DB_SSL_CA_FILE
-          ? { ca: fs.readFileSync(process.env.DB_SSL_CA_FILE, 'utf8') }
+          ? { ca: fs.readFileSync(path.resolve(projectRoot, process.env.DB_SSL_CA_FILE), 'utf8') }
           : {}),
       }
       : false,
