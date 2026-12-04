@@ -75,12 +75,16 @@ router.post('/login', async (req, res, next) => {
 
   try {
     const { rows: users } = await pool.query(
-      `SELECT id, name, email, role, password_hash, created_at FROM ${accountTable} WHERE email = $1`,
+      `SELECT id, name, email, role, password_hash, created_at FROM ${accountTable} WHERE LOWER(BTRIM(email)) = $1`,
       [email.trim().toLowerCase()],
     );
     const user = users[0];
+    const passwordMatches = Boolean(user && await bcrypt.compare(password, user.password_hash));
 
-    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+    if (!user || !passwordMatches) {
+      if (nodeEnv !== 'production') {
+        console.warn('[auth] Login rejected:', { source, accountFound: Boolean(user), passwordMatches });
+      }
       return res.status(401).json({ error: 'Email or password is incorrect.' });
     }
 
