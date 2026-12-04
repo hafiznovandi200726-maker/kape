@@ -1,13 +1,23 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const { rateLimit } = require('express-rate-limit');
 const pool = require('../db');
-const { jwtSecret, nodeEnv } = require('../config');
+const { jwtSecret, nodeEnv, webOrigin, supabaseUrl, supabaseAnonKey } = require('../config');
 const { authenticate, cookieName } = require('../middleware/auth');
-const { isValidLogin, isValidRegistration } = require('../validation');
+const { isValidEmail, isValidLogin, isValidRegistration } = require('../validation');
 const { source, accountTable, isAdminRole } = require('../auth-source');
+const { createSupabaseAuth } = require('../supabase-auth');
 
 const router = express.Router();
+const supabaseAuth = createSupabaseAuth({ url: supabaseUrl, anonKey: supabaseAnonKey });
+const magicLinkLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Terlalu banyak permintaan tautan login. Coba lagi nanti.' },
+});
 const cookieOptions = {
   httpOnly: true,
   secure: nodeEnv === 'production',
@@ -91,6 +101,76 @@ router.post('/login', async (req, res, next) => {
     res.cookie(cookieName, issueToken(user.id), cookieOptions);
     return res.json({ user: publicUser(user) });
   } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/magic-link', magicLinkLimiter, async (req, res, next) => {
+  const { email } = req.body || {};
+  if (!isValidEmail(email)) {
+    return res.status(400).json({ error: 'Email yang valid wajib diisi.' });
+  }
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return res.status(503).json({ error: 'Login lewat email belum dikonfigurasi.' });
+  }
+
+  try {
+    const normalizedEmail = email.trim().toLowerCase();
+    const { rows: accounts } = await pool.query(
+      `SELECT role FROM ${accountTable} WHERE LOWER(BTRIM(email)) = $1`,
+      [normalizedEmail],
+    );
+    if (accounts.length > 0 && isAdminRole(accounts[0].role)) {
+      const redirectTo = new URL('/login.html', webOrigin).toString();
+      await supabaseAuth.sendMagicLink(normalizedEmail, redirectTo);
+    }
+
+    return res.json({
+      message: 'Jika email tersebut terdaftar untuk admin di Supabase Auth, tautan login akan dikirim.',
+    });
+  } catch (error) {
+    if (error.status === 429) {
+      return res.status(429).json({ error: 'Terlalu banyak permintaan tautan login. Coba lagi nanti.' });
+    }
+    return next(error);
+  }
+});
+
+router.post('/magic-link/verify', async (req, res, next) => {
+  const { access_token: accessToken } = req.body || {};
+  if (typeof accessToken !== 'string' || accessToken.length < 20 || accessToken.length > 8192) {
+    return res.status(400).json({ error: 'Tautan login tidak valid atau kedaluwarsa.' });
+  }
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return res.status(503).json({ error: 'Login lewat email belum dikonfigurasi.' });
+  }
+
+  try {
+    const authUser = await supabaseAuth.getUser(accessToken);
+    if (
+      !authUser
+      || !isValidEmail(authUser.email)
+      || !(authUser.email_confirmed_at || authUser.confirmed_at)
+    ) {
+      return res.status(401).json({ error: 'Tautan login tidak valid atau kedaluwarsa.' });
+    }
+
+    const normalizedEmail = authUser.email.trim().toLowerCase();
+    const { rows: accounts } = await pool.query(
+      `SELECT id, name, email, role, created_at FROM ${accountTable} WHERE LOWER(BTRIM(email)) = $1`,
+      [normalizedEmail],
+    );
+    const user = accounts[0];
+    if (!user || !isAdminRole(user.role)) {
+      return res.status(403).json({ error: 'Akun ini tidak memiliki akses admin.' });
+    }
+
+    res.cookie(cookieName, issueToken(user.id), cookieOptions);
+    return res.json({ user: publicUser(user) });
+  } catch (error) {
+    if (error.status === 429) {
+      return res.status(429).json({ error: 'Terlalu banyak permintaan verifikasi. Coba lagi nanti.' });
+    }
     return next(error);
   }
 });

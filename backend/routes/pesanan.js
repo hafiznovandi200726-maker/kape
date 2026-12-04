@@ -1,8 +1,238 @@
 
 const express = require('express');
 const pool = require('../db');
+const { validatePesananPayload } = require('../validation');
 
 const router = express.Router();
+
+async function upsertCustomer(client, { namaPelanggan, email, nomorTelepon }) {
+  const existing = await client.query(
+    `
+    SELECT id
+    FROM public.customers
+    WHERE LOWER(email) = LOWER($1)
+    ORDER BY id
+    LIMIT 1
+    `,
+    [email]
+  );
+
+  if (existing.rows.length > 0) {
+    const customerId = existing.rows[0].id;
+    await client.query(
+      `
+      UPDATE public.customers
+      SET name = $1,
+          phone = $2
+      WHERE id = $3
+      `,
+      [namaPelanggan, nomorTelepon, customerId]
+    );
+    return customerId;
+  }
+
+  const inserted = await client.query(
+    `
+    INSERT INTO public.customers (name, email, phone)
+    VALUES ($1, $2, $3)
+    RETURNING id
+    `,
+    [namaPelanggan, email, nomorTelepon]
+  );
+  return inserted.rows[0].id;
+}
+
+async function simpanPesananTransaksi(client, validated) {
+  const {
+    nama_pelanggan: namaPelanggan,
+    email,
+    nomor_telepon: nomorTelepon,
+    metode_pembayaran: metodePembayaran,
+    keranjang,
+  } = validated;
+
+  // Ambil harga dan nama produk dari database (harga tidak dipercaya dari frontend).
+  const idMenuList = [...keranjang.keys()];
+
+  const hasilProduk = await client.query(
+    `
+    SELECT id, name, price, is_available
+    FROM public.products
+    WHERE id = ANY($1::bigint[])
+    FOR SHARE
+    `,
+    [idMenuList]
+  );
+
+  if (hasilProduk.rows.length !== idMenuList.length) {
+    throw new Error('Ada produk yang tidak ditemukan.');
+  }
+
+  if (hasilProduk.rows.some((produk) => !produk.is_available)) {
+    throw new Error('Ada menu yang tidak tersedia.');
+  }
+
+  // Simpan pesanan utama di public.pesanan
+  const hasilPesanan = await client.query(
+    `
+    INSERT INTO public.pesanan (
+      nama_pelanggan,
+      email,
+      nomor_telepon,
+      tanggal_pesanan,
+      total_harga,
+      metode_pembayaran,
+      status_pesanan
+    )
+    VALUES ($1, $2, $3, NOW(), 0, $4, 'lunas')
+    RETURNING id_pesanan, tanggal_pesanan
+    `,
+    [namaPelanggan, email, nomorTelepon, metodePembayaran]
+  );
+
+  const pesanan = hasilPesanan.rows[0];
+
+  // Simpan rincian setiap produk di public.detail_pesanan
+  for (const produk of hasilProduk.rows) {
+    const jumlah = keranjang.get(String(produk.id));
+
+    await client.query(
+      `
+      INSERT INTO public.detail_pesanan (
+        id_pesanan,
+        id_menu,
+        nama_menu,
+        harga,
+        jumlah,
+        subtotal
+      )
+      VALUES (
+        $1,
+        $2,
+        $3,
+        $4,
+        $5,
+        $4::numeric * $5::integer
+      )
+      `,
+      [pesanan.id_pesanan, produk.id, produk.name, produk.price, jumlah]
+    );
+  }
+
+  // Hitung total berdasarkan detail pesanan
+  const hasilTotal = await client.query(
+    `
+    UPDATE public.pesanan
+    SET total_harga = (
+      SELECT COALESCE(SUM(subtotal), 0)
+      FROM public.detail_pesanan
+      WHERE id_pesanan = $1
+    )
+    WHERE id_pesanan = $1
+    RETURNING total_harga, status_pesanan
+    `,
+    [pesanan.id_pesanan]
+  );
+
+  const totalHarga = hasilTotal.rows[0].total_harga;
+
+  // Ambil detail yang sudah disimpan
+  const hasilDetail = await client.query(
+    `
+    SELECT
+      id_detail,
+      id_menu,
+      nama_menu,
+      harga,
+      jumlah,
+      subtotal
+    FROM public.detail_pesanan
+    WHERE id_pesanan = $1
+    ORDER BY id_detail
+    `,
+    [pesanan.id_pesanan]
+  );
+
+  // Sinkronkan ke tabel pelanggan, orders, order_items, dan payments agar data analitik ikut ter-update
+  const customerId = await upsertCustomer(client, {
+    namaPelanggan,
+    email,
+    nomorTelepon,
+  });
+
+  const orderCode = `DK-${pesanan.id_pesanan}`;
+  const hasilOrder = await client.query(
+    `
+    INSERT INTO public.orders (
+      order_code,
+      customer_id,
+      order_type,
+      subtotal,
+      discount,
+      total,
+      status,
+      created_at
+    )
+    VALUES ($1, $2, 'takeaway', $3, 0, $3, 'completed', $4)
+    RETURNING id, order_code
+    `,
+    [orderCode, customerId, totalHarga, pesanan.tanggal_pesanan]
+  );
+
+  const order = hasilOrder.rows[0];
+
+  for (const produk of hasilProduk.rows) {
+    const jumlah = keranjang.get(String(produk.id));
+    await client.query(
+      `
+      INSERT INTO public.order_items (
+        order_id,
+        product_id,
+        quantity,
+        unit_price,
+        line_total
+      )
+      VALUES (
+        $1,
+        $2,
+        $3,
+        $4,
+        $4::numeric * $3::integer
+      )
+      `,
+      [order.id, produk.id, jumlah, produk.price]
+    );
+  }
+
+  await client.query(
+    `
+    INSERT INTO public.payments (
+      order_id,
+      method,
+      amount,
+      status,
+      paid_at
+    )
+    VALUES ($1, $2, $3, 'paid', $4)
+    `,
+    [order.id, metodePembayaran, totalHarga, pesanan.tanggal_pesanan]
+  );
+
+  return {
+    id_pesanan: pesanan.id_pesanan,
+    order_id: order.id,
+    order_code: order.order_code,
+    customer_id: customerId,
+    nama_pelanggan: namaPelanggan,
+    email,
+    nomor_telepon: nomorTelepon,
+    tanggal_pesanan: pesanan.tanggal_pesanan,
+    metode_pembayaran: metodePembayaran,
+    total_harga: totalHarga,
+    status_pesanan: hasilTotal.rows[0].status_pesanan,
+    items: hasilDetail.rows,
+  };
+}
 
 // POST /api/pesanan
 router.post('/', async (req, res) => {
@@ -10,214 +240,27 @@ router.post('/', async (req, res) => {
   let transactionStarted = false;
 
   try {
-    // 1. Hubungkan ke database
+    // 1. Validasi payload checkout
+    const validation = validatePesananPayload(req.body);
+    if (validation.error) {
+      return res.status(400).json({
+        error: validation.error,
+      });
+    }
+
+    // 2. Hubungkan ke database & mulai transaksi PostgreSQL
     client = await pool.connect();
-
-    const {
-      nama_pelanggan,
-      metode_pembayaran,
-      items,
-    } = req.body;
-
-    // 2. Validasi nama pelanggan
-    if (
-      typeof nama_pelanggan !== 'string' ||
-      !nama_pelanggan.trim() ||
-      nama_pelanggan.trim().length > 100
-    ) {
-      return res.status(400).json({
-        error: 'Nama pelanggan wajib diisi.',
-      });
-    }
-
-    // 3. Validasi metode pembayaran
-    if (
-      typeof metode_pembayaran !== 'string' ||
-      !metode_pembayaran.trim() ||
-      metode_pembayaran.trim().length > 50
-    ) {
-      return res.status(400).json({
-        error: 'Metode pembayaran tidak valid.',
-      });
-    }
-
-    // 4. Validasi keranjang
-    if (
-      !Array.isArray(items) ||
-      items.length === 0 ||
-      items.length > 50
-    ) {
-      return res.status(400).json({
-        error: 'Keranjang kosong atau tidak valid.',
-      });
-    }
-
-    // 5. Gabungkan produk dengan ID yang sama
-    const keranjang = new Map();
-
-    for (const item of items) {
-      const idMenu = String(item.id_menu ?? '');
-      const jumlah = Number(item.jumlah);
-
-      if (
-        !/^\d+$/.test(idMenu) ||
-        BigInt(idMenu) <= 0n ||
-        !Number.isInteger(jumlah) ||
-        jumlah <= 0 ||
-        jumlah > 99
-      ) {
-        return res.status(400).json({
-          error: 'ID menu atau jumlah tidak valid.',
-        });
-      }
-
-      const jumlahBaru =
-        (keranjang.get(idMenu) || 0) + jumlah;
-
-      if (jumlahBaru > 99) {
-        return res.status(400).json({
-          error: 'Jumlah setiap menu maksimal 99.',
-        });
-      }
-
-      keranjang.set(idMenu, jumlahBaru);
-    }
-
-    // 6. Mulai transaksi PostgreSQL
     await client.query('BEGIN');
     transactionStarted = true;
 
-    // 7. Ambil harga dan nama produk dari database
-    // Harga tidak dipercaya dari frontend.
-    const idMenuList = [...keranjang.keys()];
+    const data = await simpanPesananTransaksi(client, validation.data);
 
-    const hasilProduk = await client.query(
-      `
-      SELECT id, name, price, is_available
-      FROM public.products
-      WHERE id = ANY($1::bigint[])
-      FOR SHARE
-      `,
-      [idMenuList]
-    );
-
-    // Pastikan semua produk ditemukan
-    if (hasilProduk.rows.length !== idMenuList.length) {
-      throw new Error('Ada produk yang tidak ditemukan.');
-    }
-
-    // Pastikan semua produk tersedia
-    const produkTidakTersedia =
-      hasilProduk.rows.some(
-        (produk) => !produk.is_available
-      );
-
-    if (produkTidakTersedia) {
-      throw new Error('Ada menu yang tidak tersedia.');
-    }
-
-    // 8. Simpan pesanan utama
-    const hasilPesanan = await client.query(
-      `
-      INSERT INTO public.pesanan (
-        nama_pelanggan,
-        tanggal_pesanan,
-        total_harga,
-        metode_pembayaran,
-        status_pesanan
-      )
-      VALUES ($1, NOW(), 0, $2, 'lunas')
-      RETURNING id_pesanan, tanggal_pesanan
-      `,
-      [
-        nama_pelanggan.trim(),
-        metode_pembayaran.trim(),
-      ]
-    );
-
-    const pesanan = hasilPesanan.rows[0];
-
-    // 9. Simpan rincian setiap produk
-    for (const produk of hasilProduk.rows) {
-      const jumlah = keranjang.get(String(produk.id));
-
-      await client.query(
-        `
-        INSERT INTO public.detail_pesanan (
-          id_pesanan,
-          id_menu,
-          nama_menu,
-          harga,
-          jumlah,
-          subtotal
-        )
-        VALUES (
-          $1,
-          $2,
-          $3,
-          $4,
-          $5,
-          $4::numeric * $5::integer
-        )
-        `,
-        [
-          pesanan.id_pesanan,
-          produk.id,
-          produk.name,
-          produk.price,
-          jumlah,
-        ]
-      );
-    }
-
-    // 10. Hitung total berdasarkan detail pesanan
-    const hasilTotal = await client.query(
-      `
-      UPDATE public.pesanan
-      SET total_harga = (
-        SELECT COALESCE(SUM(subtotal), 0)
-        FROM public.detail_pesanan
-        WHERE id_pesanan = $1
-      )
-      WHERE id_pesanan = $1
-      RETURNING total_harga, status_pesanan
-      `,
-      [pesanan.id_pesanan]
-    );
-
-    // 11. Ambil detail yang sudah disimpan
-    const hasilDetail = await client.query(
-      `
-      SELECT
-        id_detail,
-        id_menu,
-        nama_menu,
-        harga,
-        jumlah,
-        subtotal
-      FROM public.detail_pesanan
-      WHERE id_pesanan = $1
-      ORDER BY id_detail
-      `,
-      [pesanan.id_pesanan]
-    );
-
-    // 12. Simpan seluruh transaksi
     await client.query('COMMIT');
     transactionStarted = false;
 
-    // 13. Kirim hasil ke frontend
     return res.status(201).json({
       message: 'Pesanan berhasil disimpan.',
-      data: {
-        id_pesanan: pesanan.id_pesanan,
-        nama_pelanggan: nama_pelanggan.trim(),
-        tanggal_pesanan: pesanan.tanggal_pesanan,
-        metode_pembayaran: metode_pembayaran.trim(),
-        total_harga: hasilTotal.rows[0].total_harga,
-        status_pesanan: hasilTotal.rows[0].status_pesanan,
-        items: hasilDetail.rows,
-      },
+      data,
     });
 
   } catch (error) {
@@ -255,5 +298,7 @@ router.post('/', async (req, res) => {
     }
   }
 });
+
+router.simpanPesananTransaksi = simpanPesananTransaksi;
 
 module.exports = router;

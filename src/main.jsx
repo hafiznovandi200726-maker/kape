@@ -39,7 +39,9 @@ function Navbar({
   const [cartOpen, setCartOpen] = useState(false);
 
   const [customerName, setCustomerName] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('tunai');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('cash');
 
   const total = cart.reduce(
     (sum, item) => sum + item.price * item.quantity, 0
@@ -174,13 +176,23 @@ function Navbar({
 
             <form
               className="w-full text-center"
-              onSubmit={(event) => {
+              onSubmit={async (event) => {
                 event.preventDefault();
 
-                onCheckout({
+                const success = await onCheckout({
                   nama_pelanggan: customerName,
+                  email: customerEmail,
+                  nomor_telepon: customerPhone,
                   metode_pembayaran: paymentMethod
                 });
+
+                if (success) {
+                  setCustomerName('');
+                  setCustomerEmail('');
+                  setCustomerPhone('');
+                  setPaymentMethod('cash');
+                  setCartOpen(false);
+                }
               }}
             >
 
@@ -188,10 +200,10 @@ function Navbar({
                 Customer Detail
               </h5>
 
-              <label className="my-4 flex items-center justify-between gap-2">
+              <label className="my-4 flex items-center justify-between gap-2 text-left">
                 Nama
                 <input
-                  className="w-3/4 bg-white p-2 text-base"
+                  className="w-3/4 rounded border border-gray-300 bg-white p-2 text-base"
                   type="text"
                   value={customerName}
                   onChange={(event) => setCustomerName(event.target.value)}
@@ -201,16 +213,43 @@ function Navbar({
                 />
               </label>
 
-              <label className="my-4 flex items-center justify-between gap-2">
+              <label className="my-4 flex items-center justify-between gap-2 text-left">
+                Email
+                <input
+                  className="w-3/4 rounded border border-gray-300 bg-white p-2 text-base"
+                  type="email"
+                  value={customerEmail}
+                  onChange={(event) => setCustomerEmail(event.target.value)}
+                  placeholder="Masukkan email"
+                  maxLength={254}
+                  required
+                />
+              </label>
+
+              <label className="my-4 flex items-center justify-between gap-2 text-left">
+                No. Telepon
+                <input
+                  className="w-3/4 rounded border border-gray-300 bg-white p-2 text-base"
+                  type="tel"
+                  value={customerPhone}
+                  onChange={(event) => setCustomerPhone(event.target.value)}
+                  placeholder="Masukkan nomor telepon"
+                  maxLength={30}
+                  required
+                />
+              </label>
+
+              <label className="my-4 flex items-center justify-between gap-2 text-left">
                 Pembayaran
                 <select
-                  className="w-3/4 bg-white p-2 text-base"
+                  className="w-3/4 rounded border border-gray-300 bg-white p-2 text-base"
                   value={paymentMethod}
                   onChange={(event) => setPaymentMethod(event.target.value)}
+                  required
                 >
-                  <option value="tunai">Tunai</option>
-                  <option value="qris">QRIS</option>
+                  <option value="cash">Cash</option>
                   <option value="transfer">Transfer</option>
+                  <option value="qris">QRIS</option>
                 </select>
               </label>
 
@@ -338,20 +377,42 @@ function App() {
 async function handleCheckout(customer) {
     if (cart.length === 0) {
         alert('Keranjang masih kosong!');
-        return;
+        return false;
     }
 
-    if (!customer.nama_pelanggan.trim()) {
+    const nama = (customer.nama_pelanggan || '').trim();
+    const email = (customer.email || '').trim();
+    const telepon = (customer.nomor_telepon || '').trim();
+    const metode = (customer.metode_pembayaran || '').trim().toLowerCase();
+
+    if (!nama) {
         alert('Nama pelanggan wajib diisi!');
-        return;
+        return false;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        alert('Email pelanggan tidak valid!');
+        return false;
+    }
+
+    if (!/^[+\d\s()-]{8,30}$/.test(telepon) || telepon.replace(/\D/g, '').length < 8) {
+        alert('Nomor telepon tidak valid!');
+        return false;
+    }
+
+    if (!['cash', 'transfer', 'qris'].includes(metode)) {
+        alert('Metode pembayaran harus cash, transfer, atau qris!');
+        return false;
     }
 
     setCheckoutLoading(true);
 
     try {
         const dataPesanan = {
-            nama_pelanggan: customer.nama_pelanggan,
-            metode_pembayaran: customer.metode_pembayaran,
+            nama_pelanggan: nama,
+            email,
+            nomor_telepon: telepon,
+            metode_pembayaran: metode,
 
             items: cart.map(item => ({
                 id_menu: item.id,
@@ -364,14 +425,17 @@ async function handleCheckout(customer) {
         alert(
             'Pesanan berhasil disimpan!\n' +
             'ID Pesanan: ' + hasil.data.id_pesanan + '\n' +
+            'Metode: ' + hasil.data.metode_pembayaran.toUpperCase() + '\n' +
             'Total: ' + rupiah(hasil.data.total_harga)
         );
 
         setCart([]);
+        return true;
 
     } catch (error) {
         console.error('Checkout gagal:', error);
         alert(error.message || 'Gagal menyimpan pesanan!');
+        return false;
     } finally {
         setCheckoutLoading(false);
     }

@@ -32,6 +32,112 @@ function StatusMessage({ message, error = false }) {
   );
 }
 
+const txDateFormat = new Intl.DateTimeFormat('id-ID', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'Asia/Jakarta',
+});
+
+function TransactionHistoryPanel({ transactions, busy, onRefresh, onDelete }) {
+  return (
+    <section className="mt-10" aria-labelledby="transaction-history-title">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 id="transaction-history-title" className="text-xl font-semibold">
+            Riwayat Transaksi
+          </h2>
+          <p className="mt-1 text-sm text-neutral-400">
+            Daftar pesanan pelanggan yang masuk. Menghapus riwayat akan menghapus data dari database.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onRefresh}
+          className="rounded border border-green-700 px-3 py-2 text-sm hover:bg-green-900 disabled:opacity-50"
+        >
+          {busy ? 'Memuat...' : 'Muat ulang'}
+        </button>
+      </div>
+      <div className="overflow-x-auto rounded-lg border border-neutral-700">
+        <table className="w-full min-w-[760px] text-left text-sm">
+          <thead className="bg-neutral-800 text-neutral-200">
+            <tr>
+              <th className="p-3">ID</th>
+              <th className="p-3">Waktu (WIB)</th>
+              <th className="p-3">Pelanggan</th>
+              <th className="p-3">Menu</th>
+              <th className="p-3">Pembayaran</th>
+              <th className="p-3">Total</th>
+              <th className="p-3">Aksi</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-neutral-800">
+            {transactions.map((tx) => (
+              <tr key={tx.id_pesanan}>
+                <td className="p-3 whitespace-nowrap font-mono">#{tx.id_pesanan}</td>
+                <td className="p-3 whitespace-nowrap">
+                  {tx.tanggal_pesanan
+                    ? txDateFormat.format(new Date(tx.tanggal_pesanan))
+                    : '—'}
+                </td>
+                <td className="p-3">
+                  <div className="font-medium">{tx.nama_pelanggan}</div>
+                  {tx.email && (
+                    <div className="text-xs text-neutral-400">{tx.email}</div>
+                  )}
+                  {tx.nomor_telepon && (
+                    <div className="text-xs text-neutral-400">{tx.nomor_telepon}</div>
+                  )}
+                </td>
+                <td className="p-3">
+                  {Array.isArray(tx.items) && tx.items.length > 0 ? (
+                    <ul className="space-y-1">
+                      {tx.items.map((item) => (
+                        <li key={item.id_detail}>
+                          {item.nama_menu} &times; {item.jumlah}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <span className="text-neutral-400">—</span>
+                  )}
+                </td>
+                <td className="p-3 whitespace-nowrap">
+                  <span className="uppercase">{tx.metode_pembayaran}</span>
+                  {tx.status_pesanan && (
+                    <div className="text-xs text-green-400">{tx.status_pesanan}</div>
+                  )}
+                </td>
+                <td className="p-3 whitespace-nowrap tabular-nums">
+                  {rupiah(tx.total_harga)}
+                </td>
+                <td className="p-3 whitespace-nowrap">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onDelete(tx)}
+                    className="rounded border border-red-800 px-3 py-2 text-red-300 enabled:hover:bg-red-950 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Hapus
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {transactions.length === 0 && (
+              <tr>
+                <td colSpan={7} className="p-4 text-center text-neutral-400">
+                  Belum ada riwayat transaksi.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 function UsersPanel({ users, currentUserId, onUpdateRole, onDelete }) {
   return (
     <section className="overflow-x-auto rounded-lg border border-neutral-700">
@@ -509,6 +615,8 @@ function AdminApp() {
   const [itemEditor, setItemEditor] = useState(null);
   const [itemBusy, setItemBusy] = useState(false);
   const [filter, setFilter] = useState({ search: '', category_id: '' });
+  const [transactions, setTransactions] = useState([]);
+  const [transactionsBusy, setTransactionsBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -524,23 +632,29 @@ function AdminApp() {
         setAuthorized(true);
         setStatus('Akses admin terverifikasi.');
         if (user.management_schema === 'supabase') {
-          const categoryResult = await apiRequest('/api/admin/categories');
+          const [categoryResult, pesananResult] = await Promise.all([
+            apiRequest('/api/admin/categories'),
+            apiRequest('/api/admin/pesanan'),
+          ]);
           if (!active) return;
           setCategories(categoryResult.categories || []);
+          setTransactions(pesananResult.transactions || []);
           setStatus(`Kategori dimuat (${(categoryResult.categories || []).length} data).`);
           return;
         }
-        const [userResult, categoryResult, menuCategoryResult, itemResult] = await Promise.all([
+        const [userResult, categoryResult, menuCategoryResult, itemResult, pesananResult] = await Promise.all([
           apiRequest('/api/admin/users'),
           apiRequest('/api/admin/categories'),
           apiRequest('/api/admin/items/categories'),
           apiRequest('/api/admin/items'),
+          apiRequest('/api/admin/pesanan'),
         ]);
         if (!active) return;
         setUsers(userResult.users);
         setCategories(categoryResult.categories);
         setMenuCategories(menuCategoryResult.categories);
         setItems(itemResult.items);
+        setTransactions(pesananResult.transactions || []);
         setAuthorized(true);
         setStatus(`${userResult.total} user terdaftar.`);
       })
@@ -685,6 +799,39 @@ function AdminApp() {
     }
   }
 
+  async function refreshTransactions() {
+    setTransactionsBusy(true);
+    try {
+      const result = await apiRequest('/api/admin/pesanan');
+      setTransactions(result.transactions || []);
+    } catch (error) {
+      setStatus(error.message);
+      setStatusError(true);
+    } finally {
+      setTransactionsBusy(false);
+    }
+  }
+
+  async function deleteTransaction(tx) {
+    if (!window.confirm(`Hapus riwayat transaksi #${tx.id_pesanan} (${tx.nama_pelanggan})? Data akan dihapus permanen dari database.`)) {
+      return;
+    }
+    setTransactionsBusy(true);
+    try {
+      const result = await apiRequest(`/api/admin/pesanan/${tx.id_pesanan}`, {
+        method: 'DELETE',
+      });
+      setTransactions((current) => current.filter((entry) => entry.id_pesanan !== tx.id_pesanan));
+      setStatus(result.message || `Riwayat transaksi #${tx.id_pesanan} berhasil dihapus.`);
+      setStatusError(false);
+    } catch (error) {
+      setStatus(error.message);
+      setStatusError(true);
+    } finally {
+      setTransactionsBusy(false);
+    }
+  }
+
   async function logout() {
     try {
       await apiRequest('/api/auth/logout', { method: 'POST' });
@@ -721,6 +868,12 @@ function AdminApp() {
       {authorized && (
         <>
           <AnalyticsDashboard />
+          <TransactionHistoryPanel
+            transactions={transactions}
+            busy={transactionsBusy}
+            onRefresh={refreshTransactions}
+            onDelete={deleteTransaction}
+          />
           <CategoriesPanel
             categories={categories}
             onAdd={addCategory}

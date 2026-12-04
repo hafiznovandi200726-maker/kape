@@ -12,6 +12,7 @@ const itemRoutes = require('./routes/items');
 const catalogRoutes = require('./routes/catalog');
 const transactionRoutes = require('./routes/transactions');
 const pesananRoutes = require('./routes/pesanan');
+const adminPesananRoutes = require('./routes/admin-pesanan');
 const app = express();
 
 app.use(helmet());
@@ -43,6 +44,7 @@ app.use('/api/admin/items', itemRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/admin/categories', categoryRoutes);
 app.use('/api/admin/transactions', transactionRoutes);
+app.use('/api/admin/pesanan', adminPesananRoutes);
 app.use('/api/pesanan', pesananRoutes);
 
 

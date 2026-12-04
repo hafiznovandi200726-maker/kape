@@ -41,6 +41,8 @@ Semua endpoint mengembalikan JSON. Login menyimpan JWT pada cookie `HttpOnly`, b
 | --- | --- | --- | --- |
 | POST | `/api/auth/register` | Publik | Daftar user baru; role selalu `user` |
 | POST | `/api/auth/login` | Publik | Login dengan email dan password |
+| POST | `/api/auth/magic-link` | Publik | Meminta tautan login email; hanya akun admin yang memenuhi syarat |
+| POST | `/api/auth/magic-link/verify` | Publik | Memverifikasi sesi Supabase dan membuat cookie admin |
 | POST | `/api/auth/logout` | Publik | Hapus cookie sesi |
 | GET | `/api/auth/me` | Login | Profil user saat ini |
 | GET | `/api/admin/users?page=1&limit=20` | Admin | Daftar user (maksimal 100 per halaman) |
@@ -50,6 +52,12 @@ Semua endpoint mengembalikan JSON. Login menyimpan JWT pada cookie `HttpOnly`, b
 
 Percobaan endpoint admin tanpa login ditolak dengan HTTP 401; login sebagai user biasa ditolak dengan HTTP 403. Admin terakhir tidak dapat dihapus atau diturunkan rolenya, dan admin tidak dapat menghapus/menurunkan role akunnya sendiri.
 Halaman demo tersedia di `/login.html` dan `/admin.html`. Untuk deployment, arahkan/reverse-proxy path `/api` ke server Express dan sajikan seluruh file hasil build; halaman admin tetap meminta otorisasi ke API.
+
+### Login admin dengan tautan email
+
+Login passwordless memakai Supabase Auth untuk mengirim dan memverifikasi tautan email. Akun email harus sudah ada di Supabase Auth serta cocok dengan akun ber-role `admin` atau `owner` di `public.admins`. Tautan tidak membuat akun baru; setelah diverifikasi, API hanya menerbitkan sesi untuk akun admin tersebut.
+
+Tambahkan `SUPABASE_URL` dan `SUPABASE_ANON_KEY` (URL project serta anon/publishable key, bukan service-role key) ke `.env`, lalu restart API. Di Supabase **Authentication → URL Configuration**, izinkan redirect `http://localhost:5173/login.html` untuk lokal dan URL login produksi. Template email login harus menggunakan `{{ .ConfirmationURL }}`.
 
 ## Basis data
 
