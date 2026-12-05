@@ -358,5 +358,89 @@
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
     "changes": "Ukuran diperkecil dan dikompresi ke JPEG; tampilan kartu menggunakan crop CSS."
+  },
+  {
+    "id": "makanan-nasi-goreng",
+    "name": "Nasi Goreng",
+    "file": "makanan-nasi-goreng.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Nasi_goreng_indonesia.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/3/3e/Nasi_goreng_indonesia.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "title": "Nasi goreng indonesia",
+    "author": "Helito",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "changes": "Ukuran diperkecil dan dikompresi ke JPEG; tampilan kartu menggunakan crop CSS."
+  },
+  {
+    "id": "minuman-kopi-susu",
+    "name": "Kopi Susu",
+    "file": "minuman-kopi-susu.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Es_kopi_susu_kekinian_di_Yogyakarta,_Indonesia.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/5/54/Es_kopi_susu_kekinian_di_Yogyakarta%2C_Indonesia.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "title": "Es kopi susu kekinian di Yogyakarta, Indonesia",
+    "author": "Gunarta",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "changes": "Ukuran diperkecil dan dikompresi ke JPEG; tampilan kartu menggunakan crop CSS."
+  },
+  {
+    "id": "minuman-es-teh",
+    "name": "Es Teh",
+    "file": "minuman-es-teh.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:ES_TEH_MANIS.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/6/6b/ES_TEH_MANIS.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "title": "ES TEH MANIS",
+    "author": "Muhammad Reyhand",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "changes": "Ukuran diperkecil dan dikompresi ke JPEG; tampilan kartu menggunakan crop CSS."
+  },
+  {
+    "id": "camilan-roti-bakar",
+    "name": "Roti Bakar",
+    "file": "camilan-roti-bakar.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Roti_Panggang.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/d/d3/Roti_Panggang.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "title": "Roti Panggang",
+    "author": "Supardisahabu",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "changes": "Ukuran diperkecil dan dikompresi ke JPEG; tampilan kartu menggunakan crop CSS."
+  },
+  {
+    "id": "camilan-pisang-goreng",
+    "name": "Pisang Goreng",
+    "file": "camilan-pisang-goreng.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Sepiring_Pisang_Goreng.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/3/38/Sepiring_Pisang_Goreng.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "title": "Sepiring Pisang Goreng",
+    "author": "Indonesiagood",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "changes": "Ukuran diperkecil dan dikompresi ke JPEG; tampilan kartu menggunakan crop CSS."
+  },
+  {
+    "id": "dessert-brownies",
+    "name": "Brownies",
+    "file": "dessert-brownies.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Chocolatebrownie.JPG",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/6/68/Chocolatebrownie.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "title": "Chocolatebrownie",
+    "author": "Ɱ",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "changes": "Ukuran diperkecil dan dikompresi ke JPEG; tampilan kartu menggunakan crop CSS."
+  },
+  {
+    "id": "dessert-puding-cokelat",
+    "name": "Puding Cokelat",
+    "file": "dessert-puding-cokelat.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Chocolate_pudding.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/7/79/Chocolate_pudding.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "title": "Chocolate pudding",
+    "author": "No machine-readable author provided. GeeJo assumed (based on copyright claims).",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "changes": "Ukuran diperkecil dan dikompresi ke JPEG; tampilan kartu menggunakan crop CSS."
   }
 ]
