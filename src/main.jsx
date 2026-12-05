@@ -96,7 +96,7 @@ function Navbar({
       <div className="flex items-center gap-4">
 
         <a className="rounded-md border border-primary px-3 py-1 text-sm hover:bg-primary" href="/login.html">
-          Login
+          Masuk
         </a>
 
         <button type="button" onClick={() => setSearchOpen(!searchOpen)}>
@@ -517,7 +517,6 @@ async function handleCheckout(customer) {
         <h2 className="mb-8 text-center text-4xl"><span className="text-primary">Hubungi</span> Kami</h2>
         <p className="mx-auto max-w-lg text-center text-lg font-light leading-relaxed">Ada pertanyaan atau mau reservasi? Jangan ragu untuk menghubungi kami</p>
         <div className="mt-8 flex flex-wrap bg-[#222]">
-          <iframe title="Peta lokasi Cafe DoiKu" src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3982.360582468843!2d98.69533477394447!3d3.5037434508727117!2m3!1f0!2f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x30313b99ba7f877b%3A0x4715b3d8f83ab36e!2sDoi%20ku!5e0!3m2!1sid!2sid!4v1767273937562!5m2!1sid!2sid" allowFullScreen loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="min-h-80 w-full object-cover md:flex-[1_1_45rem]" />
           <form className="w-full p-8 text-center md:flex-[1_1_45rem]" action="https://formspree.io/f/mykkydnq" method="POST">
             <label className="mt-8 flex items-center border border-gray-200 bg-surface pl-8"><Icon name="user" /><input className="w-full bg-transparent p-5 text-lg outline-none" type="text" name="Name" placeholder="Nama" /></label>
             <label className="mt-8 flex items-center border border-gray-200 bg-surface pl-8"><Icon name="mail" /><input className="w-full bg-transparent p-5 text-lg outline-none" type="email" name="email" placeholder="Email" /></label>
