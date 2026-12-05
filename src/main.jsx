@@ -4,6 +4,12 @@ import placeholderImage from '../img/menu-placeholder.svg';
 import {apiRequest,rupiah,simpanPesanan} from './api';
 import { menuImages, photoSources } from './menu-images';
 
+const CATEGORY_ORDER = ['camilan', 'makanan', 'dessert', 'minuman'];
+const categoryRank = (slugOrName) => {
+  const index = CATEGORY_ORDER.indexOf(String(slugOrName || '').toLowerCase());
+  return index === -1 ? CATEGORY_ORDER.length : index;
+};
+
 function MenuImage({ item, className }) {
   return <img src={item.image} alt={item.name} className={className}
     loading="lazy" decoding="async" width="640" height="480"
@@ -29,14 +35,14 @@ function Navbar({
   cart,
   onAdd,
   onRemove,
-  search,
-  onSearch,
   onCheckout,
   checkoutLoading
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState('#home');
+  const [scrolled, setScrolled] = useState(false);
+  
 
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
@@ -51,26 +57,39 @@ function Navbar({
     (sum, item) => sum + item.quantity, 0
   );
 
-  useEffect(() => {
-    function closeOnOutsideClick(event) {
-      if (!event.target.closest('.navbar')) {
-        setMenuOpen(false);
-        setSearchOpen(false);
-        setCartOpen(false);
+useEffect(() => {
+    const sections = ['#home', '#about', '#menu', '#contact'];
+
+    function onScroll() {
+      setScrolled(window.scrollY > 40);
+      const scrollPos = window.scrollY + 140;
+      for (let i = sections.length - 1; i >= 0; i -= 1) {
+        const el = document.querySelector(sections[i]);
+        if (el && el.offsetTop <= scrollPos) {
+          setActiveSection(sections[i]);
+          break;
+        }
       }
     }
 
-    document.addEventListener('click', closeOnOutsideClick);
-
-    return () => {
-      document.removeEventListener('click', closeOnOutsideClick);
-    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  return (
-    <nav className="navbar fixed inset-x-0 top-0 z-50 flex items-center justify-between border-b border-primary bg-black/80 px-[7%] py-5">
+  function handleNavClick(event, href) {
+    event.preventDefault();
+    setMenuOpen(false);
+    setActiveSection(href);
+    document.querySelector(href)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
-      <a href="#" className="text-2xl font-bold">
+  return (
+    <nav
+      className={`navbar fixed inset-x-0 top-0 z-50 flex items-center justify-between border-b border-primary/40 px-[7%] text-white backdrop-blur-md transition-all duration-300 ${
+      scrolled ? 'bg-black/90 py-3.5 shadow-lg' : 'bg-black/70 py-5'
+      }`}
+    >
+      <a href="#home" onClick={(event) => handleNavClick(event, '#home')} className="text-2xl font-bold">
         Kafe Doi<span className="text-primary">KU</span>.
       </a>
 
@@ -79,14 +98,17 @@ function Navbar({
           ['Home', '#home'],
           ['Tentang Kami', '#about'],
           ['Menu', '#menu'],
-          ['Produk', '#products'],
-          ['Kontak', '#contact'],
+          ['Kontak', '#hubungi'],
         ].map(([label, href]) => (
           <a
             key={href}
-            className="m-6 text-xl text-surface hover:text-primary md:m-0 md:text-base md:text-white"
             href={href}
-            onClick={() => setMenuOpen(false)}
+            onClick={(event) => handleNavClick(event, href)}
+            className={`m-6 text-xl transition-colors duration-200 md:m-0 md:text-base ${
+              activeSection === href
+                ? 'font-semibold text-green-400 md:border-b-2 md:border-green-400 md:pb-1'
+                : 'text-espresso/80 hover:text-primary'
+            }`}
           >
             {label}
           </a>
@@ -98,10 +120,6 @@ function Navbar({
         <a className="rounded-md border border-primary px-3 py-1 text-sm hover:bg-primary" href="/login.html">
           Masuk
         </a>
-
-        <button type="button" onClick={() => setSearchOpen(!searchOpen)}>
-          <Icon name="search" />
-        </button>
 
         <button type="button" onClick={() => setCartOpen(!cartOpen)}>
           <Icon name="shopping-cart" />
@@ -115,17 +133,6 @@ function Navbar({
         <button type="button" className="md:hidden" onClick={() => setMenuOpen(!menuOpen)}>
           <Icon name="menu" />
         </button>
-      </div>
-
-      <div className={`absolute right-[7%] top-full flex h-16 w-[90%] items-center bg-white md:w-[40rem] ${searchOpen ? 'scale-y-100' : 'scale-y-0'}`}>
-        <input
-          className="h-full w-full p-4 text-lg text-surface outline-none"
-          type="search"
-          value={search}
-          onChange={(event) => onSearch(event.target.value)}
-          placeholder="Cari nama menu..."
-        />
-        <Icon name="search" className="mr-6 h-6 w-6 text-surface" />
       </div>
 
       <aside
@@ -157,17 +164,17 @@ function Navbar({
                   type="button"
                   onClick={() => onAdd(item)}
                 >
-                  &plus;
+                  +
                 </button>
 
-                &equals; {rupiah(item.price * item.quantity)}
+                = {rupiah(item.price * item.quantity)}
               </div>
             </div>
           </div>
         ))}
 
         {cart.length === 0
-          ? <h4 className="mt-4 text-center text-xl">Cart is Empty</h4>
+          ? <h4 className="mt-4 text-center text-xl">Keranjang kosong</h4>
           : <h4 className="text-center text-xl">Total : {rupiah(total)}</h4>
         }
 
@@ -272,21 +279,36 @@ function Navbar({
 
 function ProductCard({ item, onAdd }) {
   return (
-    <article className="border border-gray-500 p-8 text-center">
-      <div className="flex justify-center">
-        <button className="m-1 flex h-16 w-16 items-center justify-center rounded-full border border-gray-500 enabled:hover:border-primary enabled:hover:bg-primary disabled:cursor-not-allowed disabled:opacity-40" type="button" disabled={!item.is_available} aria-label={item.is_available ? `Tambah ${item.name} ke keranjang` : `${item.name} tidak tersedia`} onClick={() => onAdd(item)}>
-          <Icon name="shopping-cart" />
-        </button>
+    <article className="group flex flex-col justify-between rounded-2xl border border-neutral-800 bg-neutral-900/60 p-6 text-center transition-all duration-300 hover:-translate-y-1 hover:border-primary/70 hover:shadow-xl hover:shadow-primary/10">
+      <div>
+        <div className="flex justify-end">
+          <button
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-neutral-700 bg-surface/80 text-white transition-colors duration-200 enabled:hover:border-primary enabled:hover:bg-primary disabled:cursor-not-allowed disabled:opacity-40"
+            type="button"
+            disabled={!item.is_available}
+            aria-label={item.is_available ? `Tambah ${item.name} ke keranjang` : `${item.name} tidak tersedia`}
+            onClick={() => onAdd(item)}
+          >
+            <Icon name="shopping-cart" className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="py-4">
+          <MenuImage
+            item={item}
+            className="mx-auto aspect-square h-52 w-52 rounded-full object-cover ring-2 ring-neutral-800 transition-transform duration-300 group-hover:scale-105 group-hover:ring-primary/60"
+          />
+        </div>
+        <h3 className="text-xl font-semibold">{item.name}</h3>
+        <div className="mt-2.5 flex flex-wrap justify-center gap-2 text-xs">
+          {item.is_featured && <span className="rounded-full bg-primary/90 px-3 py-1 font-medium">Menu Andalan</span>}
+          <span className={`rounded-full border px-3 py-1 ${item.is_available ? 'border-green-500/30 bg-green-500/10 text-green-400' : 'border-red-500/30 bg-red-500/10 text-red-300'}`}>
+            {item.is_available ? 'Tersedia' : 'Tidak tersedia'}
+          </span>
+        </div>
+        <p className="mt-2 text-xs font-medium uppercase tracking-wider text-green-400">{item.category_name}</p>
+        <p className="mt-2 text-sm text-neutral-400">{item.description}</p>
       </div>
-      <div className="py-4"><MenuImage item={item} className="mx-auto aspect-square h-auto w-64 max-w-full rounded-full object-cover" /></div>
-      <h3 className="text-2xl">{item.name}</h3>
-      <div className="mt-3 flex flex-wrap justify-center gap-2 text-sm">
-        {item.is_featured && <span className="rounded-full bg-primary px-3 py-1">Menu Andalan</span>}
-        <span className={item.is_available ? 'text-green-400' : 'text-red-300'}>{item.is_available ? 'Tersedia' : 'Tidak tersedia'}</span>
-      </div>
-      <p className="mt-2 text-sm text-green-400">{item.category_name}</p>
-      <p className="mt-2 text-sm text-neutral-300">{item.description}</p>
-      <div className="mt-4 text-lg font-bold">{rupiah(item.price)}</div>
+      <div className="mt-5 text-lg font-bold text-white">{rupiah(item.price)}</div>
     </article>
   );
 }
@@ -298,7 +320,6 @@ function App() {
   const [catalogError, setCatalogError] = useState('');
   const [reload, setReload] = useState(0);
   const [category, setCategory] = useState('');
-  const [search, setSearch] = useState('');
   const [cart, setCart] = useState([]);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
 
@@ -314,15 +335,21 @@ function App() {
       if (!Array.isArray(menu.items) || !Array.isArray(groups.categories)) {
         throw new Error('Format katalog tidak valid.');
       }
-      const updated = menu.items.map((item) => {
+const updated = menu.items.map((item) => {
         const imageKey = `${item.category_slug}-${item.name.toLowerCase().replaceAll(' ', '-')}`;
         const photo = photoSources.find((source) => source.name.toLowerCase() === item.name.toLowerCase());
         const databaseImage = typeof item.image_url === 'string' && /^https:\/\//i.test(item.image_url) ? item.image_url : null;
         return { ...item, price: Number(item.price), image: databaseImage || menuImages[imageKey] || menuImages[photo?.id] || placeholderImage };
+      }).sort((a, b) => {
+        const rankDiff = categoryRank(a.category_slug || a.category_name) - categoryRank(b.category_slug || b.category_name);
+        return rankDiff !== 0 ? rankDiff : a.name.localeCompare(b.name, 'id');
       });
+      const sortedCategories = [...groups.categories].sort(
+        (a, b) => categoryRank(a.slug || a.name) - categoryRank(b.slug || b.name),
+      );
       setItems(updated);
-      setCategories(groups.categories);
-      setCategory((selected) => groups.categories.some((group) => String(group.id) === String(selected)) ? selected : '');
+      setCategories(sortedCategories);
+      setCategory((selected) => sortedCategories.some((group) => String(group.id) === String(selected)) ? selected : '');
       setCart((current) => current.flatMap((entry) => {
         const fresh = updated.find((item) => item.id === entry.id && item.is_available);
         return fresh ? [{ ...fresh, quantity: entry.quantity }] : [];
@@ -353,9 +380,9 @@ function App() {
     return () => observer.disconnect();
   }, []);
 
-  const filteredItems = useMemo(() => items.filter((item) =>
-    (!category || String(item.category_id) === String(category))
-    && item.name.toLowerCase().includes(search.trim().toLowerCase())), [items, category, search]);
+  const filteredItems = useMemo(
+  () => items.filter((item) => !category || String(item.category_id) === String(category)),
+  [items, category], );
 
   function addToCart(newItem) {
     if (!newItem.is_available) return;
@@ -443,28 +470,26 @@ async function handleCheckout(customer) {
 
 
   return (
-    <div className="bg-surface text-white">
+    <div className="bg-surface text-espresso">
       <Navbar
-  cart={cart}
-  onAdd={addToCart}
-  onRemove={removeFromCart}
-  search={search}
-  onSearch={(value) => {
-    setSearch(value);
-    document.getElementById('products')?.scrollIntoView();
-  }}
-  onCheckout={handleCheckout}
-  checkoutLoading={checkoutLoading}
-/>
-      <section id="home" className="relative flex min-h-screen items-center bg-[url('/img/Hero.png')] bg-cover bg-center bg-no-repeat after:absolute after:bottom-0 after:block after:h-1/3 after:w-full after:bg-gradient-to-t after:from-surface after:to-transparent">
-        <main className="relative z-10 max-w-4xl px-[7%]">
-          <h1 className="text-5xl font-bold leading-tight drop-shadow-lg md:text-7xl">Malming bareng <span className="text-primary">Doi</span> gas di Doi<span className="text-primary">Ku</span></h1>
+        cart={cart}
+        onAdd={addToCart}
+        onRemove={removeFromCart}
+        onCheckout={handleCheckout}
+        checkoutLoading={checkoutLoading}
+      />
+      <section
+        id="home"
+        className="relative flex min-h-screen items-center bg-[url('/img/Hero.png')] bg-cover bg-center bg-no-repeat before:absolute before:inset-0 before:bg-black/35 after:absolute after:bottom-0 after:block after:h-1/3 after:w-full after:bg-gradient-to-t after:from-surface after:to-transparent"
+      >
+        <main className="relative z-10 max-w-4xl px-[7%] text-white">
+          <h1 className="text-5xl font-bold leading-tight drop-shadow-lg md:text-7xl">Malming bareng <span className="text-green-400">Doi</span> gas di Doi<span className="text-green-400">Ku</span></h1>
           <p className="mt-4 text-xl leading-relaxed drop-shadow-lg md:text-2xl">Cafe Doiku menghadirkan hidangan hangat dan kebahagiaan keluarga</p>
           <a href="#products" className="mt-4 inline-block rounded-lg bg-primary px-10 py-4 text-xl text-white shadow-lg transition-transform duration-300 hover:scale-105 active:scale-95">Order Sekarang</a>
         </main>
       </section>
 
-      <section id="about" className="px-[7%] pb-6 pt-40">
+      <section id="about" className="px-[7%] py-24 scroll-mt-16">
         <h2 className="mb-12 text-center text-4xl"><span className="text-primary">Tentang</span> Kami</h2>
         <div className="flex flex-wrap">
           <div className="w-full md:flex-[1_1_45rem]"><img className="mx-auto h-auto w-full max-w-4xl rounded-lg" src="/img/about.jpg" alt="Tentang Kami" /></div>
@@ -476,31 +501,45 @@ async function handleCheckout(customer) {
         </div>
       </section>
 
-      <section id="menu" className="px-[7%] pb-6 pt-40">
+      <section id="menu" className="px-[7%] py-24 scroll-mt-16">
         <h2 className="mb-8 text-center text-4xl"><span className="text-primary">Menu</span> Andalan Kami</h2>
-        <p className="mx-auto max-w-lg text-center text-lg font-light leading-relaxed">Menu andalan kami dibuat dari bahan terbaik, bercita rasa khas, disajikan hangat, lezat, penuh cinta, dan selalu bikin pelanggan ingin kembali lagi</p>
+        <p className="mx-auto max-w-lg text-center text-lg font-light leading-relaxed">Standar Rasa Terbaik Kami.
+Setiap porsi kami racik dari bahan tersegar, bumbu khas, dan sentuhan penuh perhatian agar selalu layak jadi favoritmu.</p>
+        <div className="mt-6 text-center">
+          <a
+            href="#products"
+            className="inline-block rounded-full border border-primary bg-primary/15 px-6 py-2.5 text-sm font-medium text-green-400 shadow-md transition-all duration-300 hover:scale-105 hover:bg-primary hover:text-white"
+          >
+            Lihat semua menu dan kategori
+          </a>
+        </div>
         {loading && <p className="mt-6 text-center" role="status">Memuat menu...</p>}
         {catalogError && <p className="mt-6 text-center text-red-300" role="alert">{catalogError}</p>}
         <div className="mt-12 flex flex-wrap justify-center gap-8">
           {items.filter((item) => item.is_featured).map((item) => (
-            <a key={item.id} href="#products" className="w-56 text-center">
-              <MenuImage item={item} className="mx-auto h-40 w-40 rounded-full object-cover" />
+           <a
+              key={item.id}
+              href="#products"
+              className="group w-56 rounded-2xl border border-transparent p-4 text-center transition-all duration-300 hover:border-primary/40 hover:bg-neutral-900/50"
+            >
+              <MenuImage
+                item={item}
+                className="mx-auto h-40 w-40 rounded-full object-cover ring-2 ring-primary/30 transition-transform duration-300 group-hover:scale-105 group-hover:ring-primary"
+              />
               <h3 className="mt-4 font-bold">{item.name}</h3>
               <p className="text-sm text-green-400">{item.category_name}</p>
-              <p className="mb-4 mt-1">{rupiah(item.price)}</p>
+              <p className="mb-2 mt-1 font-medium">{rupiah(item.price)}</p>
             </a>
           ))}
         </div>
-        <a href="#products" className="mt-6 block text-center text-green-400 hover:underline">Lihat semua menu dan kategori</a>
       </section>
 
-      <section id="products" className="px-[7%] pb-6 pt-40">
+      <section id="products" className="px-[7%] py-24 scroll-mt-16">
         <h2 className="mb-8 text-center text-4xl"><span className="text-primary">Semua Produk</span> Kami</h2>
         <p className="mb-6 text-center text-sm text-neutral-300">Foto referensi menu; penyajian di kafe dapat berbeda.</p>
-        <div className="mx-auto flex max-w-3xl flex-wrap justify-center gap-4">
-          <label className="min-w-48 flex-1">Cari menu<input type="search" maxLength="100" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nama menu..." className="mt-2 block w-full rounded-lg border border-gray-500 bg-neutral-900 p-3" /></label>
+        <div className="mx-auto flex max-w-md flex-wrap justify-center gap-4">
           <label className="min-w-48 flex-1">Kategori menu<select value={category} onChange={(event) => setCategory(event.target.value)} className="mt-2 block w-full rounded-lg border border-gray-500 bg-neutral-900 p-3">
-            <option value="">Semua kategori</option>
+          <option value="">Semua kategori</option>
             {categories.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
           </select></label>
         </div>
@@ -513,15 +552,15 @@ async function handleCheckout(customer) {
         </div>
       </section>
 
-      <section id="hubungi" className="px-[7%] pb-6 pt-40">
+      <section id="hubungi" className="px-[7%] py-24 scroll-mt-16">
         <h2 className="mb-8 text-center text-4xl"><span className="text-primary">Hubungi</span> Kami</h2>
         <p className="mx-auto max-w-lg text-center text-lg font-light leading-relaxed">Ada pertanyaan atau mau reservasi? Jangan ragu untuk menghubungi kami</p>
-        <div className="mt-8 flex flex-wrap bg-[#222]">
+        <div className="rounded-2xl border border-neutral-800 bg-neutral-900/70 shadow-xl">
           <form className="w-full p-8 text-center md:flex-[1_1_45rem]" action="https://formspree.io/f/mykkydnq" method="POST">
-            <label className="mt-8 flex items-center border border-gray-200 bg-surface pl-8"><Icon name="user" /><input className="w-full bg-transparent p-5 text-lg outline-none" type="text" name="Name" placeholder="Nama" /></label>
-            <label className="mt-8 flex items-center border border-gray-200 bg-surface pl-8"><Icon name="mail" /><input className="w-full bg-transparent p-5 text-lg outline-none" type="email" name="email" placeholder="Email" /></label>
-            <label className="mt-8 flex items-center border border-gray-200 bg-surface pl-8"><Icon name="send" /><input className="w-full bg-transparent p-5 text-lg outline-none" type="text" name="message" placeholder="Pesan" /></label>
-            <button type="submit" className="mt-12 inline-block cursor-pointer bg-primary px-10 py-4 text-xl text-white">Kirim Pesan</button>
+            <label className="rounded-xl mt-8 flex items-center border border-gray-200 bg-surface pl-8"><Icon name="user" /><input className="w-full bg-transparent p-5 text-lg outline-none" type="text" name="Name" placeholder="Nama" /></label>
+            <label className="rounded-xl mt-8 flex items-center border border-gray-200 bg-surface pl-8"><Icon name="mail" /><input className="w-full bg-transparent p-5 text-lg outline-none" type="email" name="email" placeholder="Email" /></label>
+            <label className="rounded-xl mt-8 flex items-center border border-gray-200 bg-surface pl-8"><Icon name="send" /><input className="w-full bg-transparent p-5 text-lg outline-none" type="text" name="message" placeholder="Pesan" /></label>
+            <button type="submit" className="rounded-xl mt-12 inline-block cursor-pointer bg-primary px-10 py-4 text-xl text-white">Kirim Pesan</button>
           </form>
         </div>
       </section>
