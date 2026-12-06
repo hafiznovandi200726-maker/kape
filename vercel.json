@@ -3,10 +3,10 @@
   "outputDirectory": "dist",
   "functions": {
     "api/index.js": {
-      "includeFiles": ["backend/**"]
+      "includeFiles": "backend/**"
     },
     "api/[...path].js": {
-      "includeFiles": ["backend/**"]
+      "includeFiles": "backend/**"
     }
   }
 }
