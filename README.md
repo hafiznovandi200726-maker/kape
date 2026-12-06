@@ -57,7 +57,17 @@ Semua endpoint mengembalikan JSON. Login menyimpan JWT pada cookie `HttpOnly`, b
 | GET | `/api/health` | Publik | Health check |
 
 Percobaan endpoint admin tanpa login ditolak dengan HTTP 401; login sebagai user biasa ditolak dengan HTTP 403. Admin terakhir tidak dapat dihapus atau diturunkan rolenya, dan admin tidak dapat menghapus/menurunkan role akunnya sendiri.
-Halaman demo tersedia di `/login.html` dan `/admin.html`. Untuk deployment, arahkan/reverse-proxy path `/api` ke server Express dan sajikan seluruh file hasil build; halaman admin tetap meminta otorisasi ke API.
+Halaman demo tersedia di `/login.html` dan `/admin.html`. Untuk deployment satu server, jalankan `npm run build`, lalu `npm run start:api`; Express akan menyajikan file hasil build dan API pada port yang sama. Pastikan database dan tabel katalog sudah disiapkan sebelum menjalankan API. Jika frontend dihosting terpisah, arahkan/reverse-proxy path `/api` ke server Express.
+
+Untuk memeriksa koneksi database secara baca-saja, jalankan `node backend/scripts/check-database.js`. Saat pengembangan lokal, jalankan API (`npm run dev:api`) dan Vite (`npm run dev`) di terminal terpisah, lalu buka `http://localhost:5173`. Jangan membuka halaman lewat Live Server atau file HTML langsung karena cara tersebut tidak meneruskan request `/api` ke backend.
+
+### Deployment ke Vercel
+
+Atur **Root Directory** proyek Vercel ke folder repository (bukan `backend` atau `frontend`). `vercel.json` membangun frontend Vite menjadi `dist` dan meneruskan endpoint `/api` ke Express sebagai fungsi serverless. Karena itu, API dan website memakai domain yang sama.
+
+Tambahkan environment variables berikut di pengaturan proyek Vercel untuk setiap environment yang digunakan: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL=true`, dan `JWT_SECRET` (nilai acak minimal 32 karakter). Gunakan kredensial pooler Supabase yang sesuai; jangan isi dengan kata `secret` dari `.env.example`. `DB_SSL_CA_FILE` boleh diisi `backend/certs/prod-ca-2021.crt` bila konfigurasi database memerlukannya. `WEB_ORIGIN` dapat diisi URL domain produksi jika API juga menerima request dari domain frontend lain. Untuk login magic link, tambahkan `SUPABASE_URL` dan `SUPABASE_ANON_KEY`, lalu izinkan URL `/login.html` domain Vercel pada konfigurasi redirect Supabase.
+
+Setelah mengubah environment variables, redeploy proyek. Periksa `/api/health`: status `ok` dan database `connected` menandakan API sekaligus PostgreSQL berhasil dijangkau. Gambar lokal di frontend dibundel oleh Vite saat build; gambar menu yang disimpan di Supabase tetap memerlukan URL gambar HTTPS yang dapat diakses publik.
 
 ### Login admin dengan tautan email
 

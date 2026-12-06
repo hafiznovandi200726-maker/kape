@@ -3,6 +3,7 @@ const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
+const path = require('node:path');
 const pool = require('./db');
 const { port, webOrigin } = require('./config');
 const authRoutes = require('./routes/auth');
@@ -28,6 +29,8 @@ const authLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+app.use(express.static(path.resolve(__dirname, '../dist')));
+
 // Halaman utama API
 app.get('/', (req, res) => {
   res.json({
@@ -37,7 +40,14 @@ app.get('/', (req, res) => {
   });
 });
 
-app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+app.get('/api/health', async (req, res, next) => {
+  try {
+    await pool.query('SELECT 1');
+    return res.json({ status: 'ok', database: 'connected' });
+  } catch (error) {
+    return next(error);
+  }
+});
 app.use('/api/catalog', catalogRoutes);
 app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/admin/analytics', require('./routes/analytics'));
@@ -48,7 +58,6 @@ app.use('/api/admin/transactions', transactionRoutes);
 app.use('/api/admin/pesanan', adminPesananRoutes);
 app.use('/api/pesanan', pesananRoutes);
 app.use('/api/reviews', reviewRoutes);
-
 
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
@@ -82,8 +91,14 @@ async function start() {
   });
 }
 
-start().catch((error) => {
-  console.error('Unable to start API:', error);
-  process.exitCode = 1;
-});
+// Vercel imports the Express app as a serverless function; local deployments
+// still start the HTTP listener and check the database before accepting traffic.
+if (require.main === module) {
+  start().catch((error) => {
+    console.error('Unable to start API:', error);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = app;
 

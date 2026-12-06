@@ -1,6 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import aboutImage from '../img/about.jpg';
+import emailIcon from '../img/icon email.png';
+import featherSprite from '../img/feather-sprite.svg';
+import heroImage from '../img/Hero.png';
 import placeholderImage from '../img/menu-placeholder.svg';
+import phoneIcon from '../img/icon telepon.png';
 import { ambilUlasanMenu, apiRequest, kirimUlasanMenu, rupiah, simpanPesanan } from './api';
 import { menuImages, photoSources } from './menu-images';
 
@@ -25,7 +30,7 @@ function Icon({ name, className = 'h-6 w-6' }) {
   return (
     <svg className={className} aria-hidden="true" fill="none" stroke="currentColor"
       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <use href={`/img/feather-sprite.svg#${name}`} />
+      <use href={`${featherSprite}#${name}`} />
     </svg>
   );
 }
@@ -705,7 +710,8 @@ async function handleCheckout(customer) {
       />
       <section
         id="home"
-        className="relative flex min-h-screen items-center bg-[url('/img/Hero.png')] bg-cover bg-center bg-no-repeat before:absolute before:inset-0 before:bg-black/35 after:absolute after:bottom-0 after:block after:h-1/3 after:w-full after:bg-gradient-to-t after:from-surface after:to-transparent"
+        className="relative flex min-h-screen items-center bg-cover bg-center bg-no-repeat before:absolute before:inset-0 before:bg-black/35 after:absolute after:bottom-0 after:block after:h-1/3 after:w-full after:bg-gradient-to-t after:from-surface after:to-transparent"
+        style={{ backgroundImage: `url("${heroImage}")` }}
       >
         <main className="relative z-10 max-w-4xl px-[7%] text-white">
           <h1 className="text-5xl font-bold leading-tight drop-shadow-lg md:text-7xl">Malming bareng <span className="text-green-400">Doi</span> gas di Doi<span className="text-green-400">Ku</span></h1>
@@ -717,7 +723,7 @@ async function handleCheckout(customer) {
       <section id="about" className="px-[7%] py-24 scroll-mt-16">
         <h2 className="mb-12 text-center text-4xl"><span className="text-primary">Tentang</span> Kami</h2>
         <div className="flex flex-wrap">
-          <div className="w-full md:flex-[1_1_45rem]"><img className="mx-auto h-auto w-full max-w-4xl rounded-lg" src="/img/about.jpg" alt="Tentang Kami" /></div>
+          <div className="w-full md:flex-[1_1_45rem]"><img className="mx-auto h-auto w-full max-w-4xl rounded-lg" src={aboutImage} alt="Tentang Kami" /></div>
           <div className="w-full px-0 pt-5 md:flex-[1_1_35rem] md:px-4">
             <h3 className="mb-4 mt-10 text-2xl">Kenapa Wajib DoiKu</h3>
             <p className="mb-4 text-lg font-light leading-relaxed">Cafe Doiku pilihan tepat buat makan bareng doi, suasana hangat, menu enak, bikin momen dekat.</p>
@@ -805,8 +811,8 @@ Setiap porsi kami racik dari bahan tersegar, bumbu khas, dan sentuhan penuh perh
             {[['Home', '#home'], ['Tentang Kami', '#about'], ['Menu', '#menu'], ['Contact', '#contact']].map(([label, href]) => <li key={href} className="pb-1"><a className="px-4 text-white hover:text-surface" href={href}>{label}</a></li>)}
           </ul></div>
           <div><h3 className="mt-1 px-4 font-bold">Kontak</h3><ul className="px-4 py-3">
-            <li className="flex items-center gap-2 pb-4"><img src="/img/icon email.png" className="h-6 w-6" alt="" /><span>kafedoiku123@gmail.com</span></li>
-            <li className="flex items-center gap-2"><img src="/img/icon telepon.png" className="h-6 w-6" alt="" /><span>+62 812-345-6789</span></li>
+            <li className="flex items-center gap-2 pb-4"><img src={emailIcon} className="h-6 w-6" alt="" /><span>kafedoiku123@gmail.com</span></li>
+            <li className="flex items-center gap-2"><img src={phoneIcon} className="h-6 w-6" alt="" /><span>+62 812-345-6789</span></li>
           </ul></div>
           <div><h3 className="mt-1 px-4 font-bold">Alamat</h3><p className="px-4 py-3 text-sm">Jl. Jamin Ginting No. 1, Kel. Padang Bulan Kec. Medan Baru, Prov. Sumatera Utara</p></div>
         </div>
