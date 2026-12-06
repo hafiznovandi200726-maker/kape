@@ -8,9 +8,9 @@
     "start:api": "node backend/server.js",
     "dev:api": "node --watch backend/server.js",
     "seed": "node backend/seed.js",
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "dev": "vite --config frontend/vite.config.js",
+    "build": "vite --config frontend/vite.config.js build",
+    "preview": "vite --config frontend/vite.config.js preview"
   },
   "repository": {
     "type": "git",
@@ -28,6 +28,9 @@
     "vite": "^8.3.4"
   },
   "dependencies": {
+    "@supabase/server": "^1.10.0",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",

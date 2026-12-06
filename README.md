@@ -4,13 +4,19 @@ Panduan tambahan **CRUD Master Menu**, migrasi database, API, hasil pengujian, d
 
 Website Cafe DoiKu dengan API Express dan PostgreSQL untuk autentikasi serta manajemen user admin.
 
-Antarmuka beranda, login, dan admin menggunakan React dengan JSX, dibangun oleh Vite dari `src/main.jsx`, `src/LoginApp.jsx`, dan `src/AdminApp.jsx`. API/backend Express tetap menggunakan JavaScript di folder `backend`.
+Antarmuka beranda, login, dan admin menggunakan React dengan JSX, dibangun oleh Vite dari `frontend/src/main.jsx`, `frontend/src/LoginApp.jsx`, dan `frontend/src/AdminApp.jsx`. Seluruh aset dan halaman web berada di `frontend`; API Express, skrip database, dan pengujian berada di `backend`.
+
+Struktur utama:
+
+- `frontend/`: halaman HTML, aset CSS/JS/gambar, kode React, dan konfigurasi Vite.
+- `backend/`: API Express, query/database, skrip, dan pengujian.
+- `docs/`: dokumentasi proyek.
 
 ## Setup lokal untuk tim
 
 1. Pastikan Node.js dan PostgreSQL tersedia.
 2. Salin `.env.example` menjadi `.env`, lalu isi `DB_PASSWORD` dengan password PostgreSQL. Atur `DB_HOST`, `DB_PORT`, `DB_USER`, dan `DB_NAME` sesuai koneksi pgAdmin. Untuk demo lokal, kredensial seed pada contoh bisa dipakai; jangan gunakan di deployment.
-3. Anda sudah membuat database `cafedoiku` di pgAdmin. Pilih database tersebut, buka **Tools → Query Tool**, lalu jalankan isi `database/schema.sql`:
+3. Anda sudah membuat database `cafedoiku` di pgAdmin. Pilih database tersebut, buka **Tools → Query Tool**, lalu jalankan isi `backend/database/schema.sql`:
 
    File schema tidak membuat database baru; jalankan pada database `cafedoiku` yang dipilih.
 
@@ -61,8 +67,8 @@ Tambahkan `SUPABASE_URL` dan `SUPABASE_ANON_KEY` (URL project serta anon/publish
 
 ## Basis data
 
-- `database/schema.sql`: tabel `users`, `customers`, dan `transactions`; enum PostgreSQL untuk role/status, email user unik, password disimpan sebagai bcrypt hash.
-- `database/queries.sql`: contoh SQL CRUD users, Q-F (lima pelanggan dengan total transaksi completed terbesar), dan Q-J (pelanggan baru per bulan).
+- `backend/database/schema.sql`: tabel `users`, `customers`, dan `transactions`; enum PostgreSQL untuk role/status, email user unik, password disimpan sebagai bcrypt hash.
+- `backend/database/queries.sql`: contoh SQL CRUD users, Q-F (lima pelanggan dengan total transaksi completed terbesar), dan Q-J (pelanggan baru per bulan).
 - `backend/seed.js`: membuat 10 akun demo tanpa menyimpan password biasa di database.
 
 Query aplikasi menggunakan parameter PostgreSQL (`$1`, `$2`, ...). Ganti `JWT_SECRET` dengan nilai acak minimal 32 karakter dan ubah kredensial demo sebelum deployment. API menolak start bila secret tidak valid atau koneksi PostgreSQL gagal.

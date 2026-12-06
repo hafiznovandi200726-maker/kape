@@ -1,6 +1,6 @@
 param([string]$PgBin = 'C:\Program Files\PostgreSQL\18\bin')
 $ErrorActionPreference = 'Stop'
-$projectRoot = Split-Path $PSScriptRoot -Parent
+$projectRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $testDirectory = Join-Path $projectRoot '.tmp-crud\pgdata'
 $testLog = Join-Path $projectRoot '.tmp-crud\postgres.log'
 $oldIntegration = $env:CRUD_INTEGRATION

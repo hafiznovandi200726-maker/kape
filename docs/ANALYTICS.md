@@ -2,8 +2,8 @@
 
 ## Alur dan cakupan
 
-`src/AdminApp.jsx` memverifikasi sesi lewat `/api/auth/me`, lalu memasang
-`src/AnalyticsDashboard.jsx`. Komponen ini membaca `GET /api/admin/analytics`.
+`frontend/src/AdminApp.jsx` memverifikasi sesi lewat `/api/auth/me`, lalu memasang
+`frontend/src/AnalyticsDashboard.jsx`. Komponen ini membaca `GET /api/admin/analytics`.
 Router memakai `authenticate` dan `requireAdmin` yang sama dengan fitur admin
 lain. `backend/analytics.js` meminjam satu koneksi dari pool `backend/db.js`;
 tidak ada pool, kredensial frontend, dependency, atau koneksi Realtime tambahan.

@@ -12,7 +12,7 @@ Git bersih sebelum pengerjaan. Tidak ditemukan AGENTS.md maupun PDF pembagian tu
 - Backend: Express 5, `pg`, cookie-parser, Helmet, CORS, rate limiter autentikasi. JWT disimpan di cookie HttpOnly; middleware mengambil role terbaru dari tabel users. Password menggunakan bcrypt.
 - Database awal: users (PK id, email unik, role enum), customers (PK id, email unik), transactions (PK id, FK customer_id, total_amount DECIMAL(12,2), status enum pending/completed/cancelled), categories (PK id, nama unik case-insensitive), transactions.category_id FK ke categories.
 - **categories berarti jenis pesanan**: Dine In, Take Away, Delivery. Bukan kategori makanan/minuman. Q-E lama pada queries_no5.sql menganalisis jenis pesanan berdasarkan jumlah transaksi; maknanya berbeda dari Q-E kategori menu yang diminta.
-- Produk pelanggan masih berupa tiga objek statis di src/app.js, tanpa tabel menu, API menu, atau endpoint checkout. Keranjang hanya state browser. Tidak menganggap array tersebut sebagai data database.
+- Produk pelanggan masih berupa tiga objek statis di frontend/src/app.js, tanpa tabel menu, API menu, atau endpoint checkout. Keranjang hanya state browser. Tidak menganggap array tersebut sebagai data database.
 - Admin user dan kategori jenis pesanan sudah memiliki CRUD di source. Kondisi awal belum dapat disebut teruji end-to-end karena dependency backend belum terpasang dan koneksi database belum disediakan.
 - Tidak ada pustaka UI reusable terpisah. Modul menu mengikuti pola DOM, warna, tombol, tabel, notifikasi, dan autentikasi halaman admin yang sudah ada; tidak merefaktor modul anggota lain.
 - Konfigurasi `.env`/`.env.example` tidak tersedia. DB_HOST, DB_USER, DB_NAME, JWT_SECRET juga tidak ada dalam environment saat analisis. Default DB_PORT di config.js adalah 3306; untuk PostgreSQL gunakan nilai eksplisit 5432 atau port instalasi Anda. File konfigurasi tersebut tidak diubah.
@@ -49,17 +49,17 @@ File dimodifikasi:
 
 File baru:
 
-- database/migration_master_items.sql: tiga tabel, PK/FK/CHECK, NUMERIC, indeks.
-- database/seed_master_items.sql: seed 10 menu dalam tiga kategori, idempoten.
-- database/queries_master_items.sql: SQL INSERT, list, detail, filter, search, kombinasi, UPDATE, DELETE.
-- database/analytics_master_items.sql: Q-E Category dan Q-I beserta manfaat bisnis.
-- database/verify_master_items.sql: SELECT untuk demo data dan struktur.
+- backend/database/migration_master_items.sql: tiga tabel, PK/FK/CHECK, NUMERIC, indeks.
+- backend/database/seed_master_items.sql: seed 10 menu dalam tiga kategori, idempoten.
+- backend/database/queries_master_items.sql: SQL INSERT, list, detail, filter, search, kombinasi, UPDATE, DELETE.
+- backend/database/analytics_master_items.sql: Q-E Category dan Q-I beserta manfaat bisnis.
+- backend/database/verify_master_items.sql: SELECT untuk demo data dan struktur.
 - backend/item-validation.js: validasi payload, batas harga dan ID INTEGER PostgreSQL.
 - backend/routes/items.js: endpoint CRUD, query parameter, proteksi penghapusan.
-- js/items.js: tabel, form, notifikasi, filter, pencarian, modal, konfirmasi hapus.
+- frontend/js/items.js: tabel, form, notifikasi, filter, pencarian, modal, konfirmasi hapus.
 - backend/test/items-validation.test.js: batas dan input tidak valid.
 - backend/test/items-integration.test.js: HTTP aktual + PostgreSQL aktual pada cluster khusus tes.
-- scripts/test-crud.ps1: menjalankan tes integrasi terisolasi dan menghentikan cluster.
+- backend/scripts/test-crud.ps1: menjalankan tes integrasi terisolasi dan menghentikan cluster.
 - docs/CRUD_MASTER.md: laporan ini.
 
 Instalasi dependency diperlukan untuk verifikasi. node_modules ternyata dilacak Git; perubahan pada file dependency yang dilacak akibat instalasi dikembalikan ke kondisi awal. package.json dan package-lock.json tidak diubah. Dependency backend yang semula belum tersedia telah terpasang lokal.
@@ -111,17 +111,17 @@ DELETE membuka transaksi, mengunci item FOR UPDATE, memeriksa transaction_detail
 
 ## 6. Query bisnis
 
-Jalankan database/analytics_master_items.sql di Query Tool. Q-E JOIN transactions → transaction_details → master_items → menu_categories; SUM(quantity), GROUP BY kategori, urut penjualan tertinggi. Hanya status completed dihitung sebagai penjualan. Hasil: category_id, category_name, total_items_sold. Membantu prioritas stok, kapasitas dapur, dan promosi. Kategori tanpa penjualan tidak muncul.
+Jalankan backend/database/analytics_master_items.sql di Query Tool. Q-E JOIN transactions → transaction_details → master_items → menu_categories; SUM(quantity), GROUP BY kategori, urut penjualan tertinggi. Hanya status completed dihitung sebagai penjualan. Hasil: category_id, category_name, total_items_sold. Membantu prioritas stok, kapasitas dapur, dan promosi. Kategori tanpa penjualan tidak muncul.
 
 Q-I memakai LEFT JOIN master_items ke transaction_details dan WHERE d.id IS NULL; menghasilkan item_id, item_name, category_name, price. Semua status diperhitungkan untuk arti “belum pernah tercatat”. Membantu mengevaluasi menu yang belum diminati. Jika transaksi lama tidak punya detail, hasil hanya mencerminkan detail yang tersedia. Perubahan kategori menu akan memengaruhi pengelompokan histori karena kategori dibaca dari master saat ini.
 
-SQL CRUD lengkap tersedia di database/queries_master_items.sql. Placeholder `$1` dst. ditujukan untuk driver pg atau PREPARE/EXECUTE; file tersebut bukan skrip batch untuk dijalankan mentah di pgAdmin tanpa parameter. Gunakan Query Tool SELECT dari verify_master_items.sql untuk demonstrasi aman.
+SQL CRUD lengkap tersedia di backend/database/queries_master_items.sql. Placeholder `$1` dst. ditujukan untuk driver pg atau PREPARE/EXECUTE; file tersebut bukan skrip batch untuk dijalankan mentah di pgAdmin tanpa parameter. Gunakan Query Tool SELECT dari verify_master_items.sql untuk demonstrasi aman.
 
 ## 7. Menjalankan proyek
 
 1. Siapkan PostgreSQL dan database proyek sesuai README existing. Isi konfigurasi lokal sendiri: DB_HOST, DB_PORT (biasanya 5432), DB_USER, DB_PASSWORD, DB_NAME, JWT_SECRET minimal 32 karakter; WEB_ORIGIN sesuai origin Vite. Jangan membagikan nilai rahasia.
-2. Jika database baru, jalankan database/schema.sql. Untuk database existing, periksa tabel yang tersedia terlebih dahulu; jangan mengulang migrasi kategori yang memodifikasi histori.
-3. Jalankan database/migration_master_items.sql, lalu database/seed_master_items.sql pada database yang sudah dipilih di pgAdmin. Migrasi/seed proyek belum dijalankan oleh agen karena koneksi proyek tidak disediakan.
+2. Jika database baru, jalankan backend/database/schema.sql. Untuk database existing, periksa tabel yang tersedia terlebih dahulu; jangan mengulang migrasi kategori yang memodifikasi histori.
+3. Jalankan backend/database/migration_master_items.sql, lalu backend/database/seed_master_items.sql pada database yang sudah dipilih di pgAdmin. Migrasi/seed proyek belum dijalankan oleh agen karena koneksi proyek tidak disediakan.
 4. `npm install` untuk dependency existing. Akun admin existing tetap digunakan. Untuk database demo baru saja, konfigurasi DEMO_ADMIN_PASSWORD/DEMO_USER_PASSWORD lalu `npm run seed` sesuai README existing.
 5. Terminal pertama `npm run dev:api`; terminal kedua `npm run dev`. Buka http://localhost:5173/login.html, login admin, lalu bagian **Master Menu** di /admin.html.
 6. `npm test` dan `npm run build`. Tidak ada script lint pada package.json.
@@ -158,10 +158,10 @@ Runner membuat cluster khusus di .tmp-crud/pgdata, memakai user crud_test, port 
 | Browser desktop | Tambah, filter+search, prefilling edit, edit harga, validasi nama spasi, batal hapus, hapus, empty state lulus |
 | Browser mobile 390×844 | Form, filter membungkus, tabel scroll horizontal diperiksa visual |
 | Loading state | Terlihat saat pembukaan tabel melalui browser |
-| Build akhir Vite 8.3.4 | Lulus, dengan peringatan existing src/app.js non-module |
+| Build akhir Vite 8.3.4 | Lulus, dengan peringatan existing frontend/src/app.js non-module |
 | Pemeriksaan sintaks JS dan git diff --check | Lulus |
 
-Tidak mengklaim regresi penuh checkout atau deployment: checkout tidak memiliki backend pada source awal. Tidak ada verifikasi database kelompok, PDF pembagian resmi, UI failure seluruh kemungkinan jaringan, atau semua mutasi CRUD anggota lain. Peringatan src/app.js berarti aset Alpine halaman pelanggan perlu pemeriksaan pemilik frontend sebelum deployment; tidak diperbaiki di luar lingkup tanpa persetujuan.
+Tidak mengklaim regresi penuh checkout atau deployment: checkout tidak memiliki backend pada source awal. Tidak ada verifikasi database kelompok, PDF pembagian resmi, UI failure seluruh kemungkinan jaringan, atau semua mutasi CRUD anggota lain. Peringatan frontend/src/app.js berarti aset Alpine halaman pelanggan perlu pemeriksaan pemilik frontend sebelum deployment; tidak diperbaiki di luar lingkup tanpa persetujuan.
 
 ## 9. Panduan demo UAS
 

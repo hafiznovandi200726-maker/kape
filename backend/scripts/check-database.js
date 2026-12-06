@@ -2,7 +2,7 @@
 const { Pool } = require('pg');
 
 async function check() {
-  const pool = new Pool(require('../backend/config').database);
+  const pool = new Pool(require('../config').database);
   try {
     await pool.query('SELECT 1');
     console.log('Koneksi database berhasil.');
@@ -11,7 +11,7 @@ async function check() {
       AND table_name IN ('products', 'categories', 'users', 'master_items', 'menu_categories', 'transactions', 'transaction_details')
       ORDER BY table_name, ordinal_position`);
     console.table(rows);
-    const { createProductCatalog } = require('../backend/product-catalog');
+    const { createProductCatalog } = require('../product-catalog');
     await createProductCatalog(pool).items({ query: {} }, { json(result) {
       console.log(`Katalog products dapat dibaca: ${result.total} produk.`);
     } });
