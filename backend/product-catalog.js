@@ -13,10 +13,15 @@ function createProductCatalog(pool) {
         return res.status(400).json({ error: 'Filter kategori atau pencarian tidak valid.' });
       }
       const { rows } = await pool.query(`SELECT p.id, p.category_id, p.name, p.description,
-        p.price, p.image_url, p.is_featured, p.is_available, c.name AS category_name, c.slug AS category_slug
-        FROM public.products p JOIN public.categories c ON c.id = p.category_id
+        p.price, p.image_url, p.is_featured, p.is_available, c.name AS category_name, c.slug AS category_slug,
+        ROUND(AVG(r.rating), 2) AS average_rating,
+        COUNT(r.id)::integer AS review_count
+        FROM public.products p
+        JOIN public.categories c ON c.id = p.category_id
+        LEFT JOIN public.reviews r ON r.product_id = p.id AND r.is_published = TRUE
         WHERE ($1::text IS NULL OR p.category_id::text = $1)
           AND strpos(lower(p.name), lower($2)) > 0
+        GROUP BY p.id, c.id
         ORDER BY c.slug, p.name, p.id`, [category ?? null, search.trim()]);
       res.json({ items: rows, total: rows.length });
     },

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import placeholderImage from '../img/menu-placeholder.svg';
-import {apiRequest,rupiah,simpanPesanan} from './api';
+import { ambilUlasanMenu, apiRequest, kirimUlasanMenu, rupiah, simpanPesanan } from './api';
 import { menuImages, photoSources } from './menu-images';
 
 const CATEGORY_ORDER = ['camilan', 'makanan', 'dessert', 'minuman'];
@@ -277,7 +277,12 @@ useEffect(() => {
   );
 }
 
-function ProductCard({ item, onAdd }) {
+function ProductCard({ item, onAdd, onReview }) {
+  const reviewCount = Number(item.review_count || 0);
+  const averageRating = item.average_rating !== null && item.average_rating !== undefined
+    ? Number(item.average_rating)
+    : null;
+
   return (
     <article className="group flex flex-col justify-between rounded-2xl border border-neutral-800 bg-neutral-900/60 p-6 text-center transition-all duration-300 hover:-translate-y-1 hover:border-primary/70 hover:shadow-xl hover:shadow-primary/10">
       <div>
@@ -307,9 +312,228 @@ function ProductCard({ item, onAdd }) {
         </div>
         <p className="mt-2 text-xs font-medium uppercase tracking-wider text-green-400">{item.category_name}</p>
         <p className="mt-2 text-sm text-neutral-400">{item.description}</p>
+        <div className="mt-3 text-sm text-amber-400">
+          {reviewCount > 0 && averageRating !== null
+            ? <span>&#9733; {averageRating.toFixed(1)} / 5 ({reviewCount} ulasan)</span>
+            : <span className="text-neutral-400">Belum ada ulasan</span>}
+        </div>
       </div>
-      <div className="mt-5 text-lg font-bold text-white">{rupiah(item.price)}</div>
+      <div className="mt-5 flex flex-col items-center gap-3">
+        <div className="text-lg font-bold text-white">{rupiah(item.price)}</div>
+        <button
+          type="button"
+          onClick={() => onReview(item)}
+          className="rounded-full border border-amber-400/50 px-4 py-1.5 text-xs font-medium text-amber-300 transition-colors hover:bg-amber-400/15"
+        >
+          Rating &amp; Ulasan
+        </button>
+      </div>
     </article>
+  );
+}
+
+const RATING_LABELS = {
+  1: 'Sangat Kurang',
+  2: 'Kurang',
+  3: 'Cukup',
+  4: 'Enak',
+  5: 'Sangat Enak',
+};
+
+function ReviewModal({ item, onClose, onSubmitted }) {
+  const [reviews, setReviews] = useState([]);
+  const [loadingReviews, setLoadingReviews] = useState(true);
+  const [customerName, setCustomerName] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [feedbackError, setFeedbackError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingReviews(true);
+    ambilUlasanMenu(item.id)
+      .then((res) => {
+        if (active) setReviews(res.reviews || []);
+      })
+      .catch(() => {
+        if (active) setReviews([]);
+      })
+      .finally(() => {
+        if (active) setLoadingReviews(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [item.id]);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    const nama = customerName.trim();
+    const ulasan = comment.trim();
+    const email = customerEmail.trim();
+
+    if (!nama || !ulasan) {
+      setFeedback('Nama dan ulasan wajib diisi.');
+      setFeedbackError(true);
+      return;
+    }
+
+    setSubmitting(true);
+    setFeedback('');
+    setFeedbackError(false);
+
+    try {
+      const result = await kirimUlasanMenu({
+        product_id: item.id,
+        nama_pelanggan: nama,
+        email: email || undefined,
+        rating,
+        comment: ulasan,
+      });
+      setReviews((current) => [result.data, ...current]);
+      setCustomerName('');
+      setCustomerEmail('');
+      setRating(5);
+      setComment('');
+      setFeedback('Terima kasih! Rating dan ulasan kamu sudah tersimpan.');
+      setFeedbackError(false);
+      onSubmitted();
+    } catch (error) {
+      setFeedback(error.message || 'Gagal menyimpan ulasan.');
+      setFeedbackError(true);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="review-modal-title"
+    >
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-neutral-700 bg-neutral-900 p-6 text-white shadow-2xl">
+        <div className="flex items-start justify-between gap-4 border-b border-neutral-800 pb-4">
+          <div>
+            <h3 id="review-modal-title" className="text-xl font-bold">{item.name}</h3>
+            <p className="text-sm text-neutral-400">Berikan rating bintang 1 sampai 5 dan ulasanmu</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg border border-neutral-700 px-3 py-1 text-sm text-neutral-300 hover:bg-neutral-800"
+          >
+            Tutup
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          <div>
+            <span className="block text-sm font-medium text-neutral-200">Pilih Rating</span>
+            <div className="mt-2 flex items-center gap-2">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() => setRating(star)}
+                  aria-label={`${star} bintang`}
+                  aria-pressed={rating === star}
+                  className={`flex h-10 w-10 items-center justify-center rounded-lg border text-xl transition-colors ${
+                    star <= rating
+                      ? 'border-amber-400 bg-amber-400/20 text-amber-300'
+                      : 'border-neutral-700 bg-neutral-800 text-neutral-500 hover:text-neutral-300'
+                  }`}
+                >
+                  &#9733;
+                </button>
+              ))}
+              <span className="ml-2 text-sm text-amber-300">{rating}/5 &mdash; {RATING_LABELS[rating]}</span>
+            </div>
+          </div>
+
+          <label className="block text-sm">
+            <span className="text-neutral-200">Nama</span>
+            <input
+              type="text"
+              required
+              maxLength={100}
+              value={customerName}
+              onChange={(event) => setCustomerName(event.target.value)}
+              placeholder="Masukkan nama kamu"
+              className="mt-1 w-full rounded-lg border border-neutral-700 bg-neutral-800 p-2.5 text-white outline-none focus:border-primary"
+            />
+          </label>
+
+          <label className="block text-sm">
+            <span className="text-neutral-200">Email (opsional)</span>
+            <input
+              type="email"
+              maxLength={254}
+              value={customerEmail}
+              onChange={(event) => setCustomerEmail(event.target.value)}
+              placeholder="nama@email.com"
+              className="mt-1 w-full rounded-lg border border-neutral-700 bg-neutral-800 p-2.5 text-white outline-none focus:border-primary"
+            />
+          </label>
+
+          <label className="block text-sm">
+            <span className="text-neutral-200">Ulasan</span>
+            <textarea
+              required
+              rows={3}
+              maxLength={500}
+              value={comment}
+              onChange={(event) => setComment(event.target.value)}
+              placeholder="Tulis pendapatmu tentang menu ini..."
+              className="mt-1 w-full rounded-lg border border-neutral-700 bg-neutral-800 p-2.5 text-white outline-none focus:border-primary"
+            />
+          </label>
+
+          {feedback && (
+            <p role="status" className={`text-sm ${feedbackError ? 'text-red-400' : 'text-green-400'}`}>
+              {feedback}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full rounded-lg bg-primary px-4 py-2.5 font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+          >
+            {submitting ? 'Menyimpan...' : 'Kirim Rating & Ulasan'}
+          </button>
+        </form>
+
+        <div className="mt-6 border-t border-neutral-800 pt-4">
+          <h4 className="text-sm font-semibold text-neutral-200">
+            Ulasan Pelanggan ({reviews.length})
+          </h4>
+          {loadingReviews ? (
+            <p className="mt-2 text-sm text-neutral-400">Memuat ulasan...</p>
+          ) : reviews.length === 0 ? (
+            <p className="mt-2 text-sm text-neutral-400">Belum ada ulasan untuk menu ini.</p>
+          ) : (
+            <ul className="mt-3 space-y-3">
+              {reviews.map((review) => (
+                <li key={review.id} className="rounded-lg border border-neutral-800 bg-neutral-950/60 p-3 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-white">{review.customer_name}</span>
+                    <span className="text-amber-300">
+                      {'★'.repeat(Number(review.rating))}{'☆'.repeat(5 - Number(review.rating))} ({review.rating}/5)
+                    </span>
+                  </div>
+                  <p className="mt-1 text-neutral-300">{review.comment}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -322,6 +546,7 @@ function App() {
   const [category, setCategory] = useState('');
   const [cart, setCart] = useState([]);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [reviewItem, setReviewItem] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -548,9 +773,17 @@ Setiap porsi kami racik dari bahan tersegar, bumbu khas, dan sentuhan penuh perh
         {catalogError && <p className="mt-8 text-center text-red-300" role="alert">{catalogError}</p>}
         {!loading && !catalogError && filteredItems.length === 0 && <p className="mt-8 text-center text-neutral-300" role="status">Tidak ada menu yang sesuai.</p>}
         <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredItems.map((item) => <ProductCard key={item.id} item={item} onAdd={addToCart} />)}
+          {filteredItems.map((item) => <ProductCard key={item.id} item={item} onAdd={addToCart} onReview={setReviewItem} />)}
         </div>
       </section>
+
+      {reviewItem && (
+        <ReviewModal
+          item={reviewItem}
+          onClose={() => setReviewItem(null)}
+          onSubmitted={() => setReload((value) => value + 1)}
+        />
+      )}
 
       <section id="hubungi" className="px-[7%] py-24 scroll-mt-16">
         <h2 className="mb-8 text-center text-4xl"><span className="text-primary">Hubungi</span> Kami</h2>

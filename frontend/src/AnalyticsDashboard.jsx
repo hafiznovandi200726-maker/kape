@@ -8,8 +8,8 @@ const reports = [
   ['Tren omzet penjualan harian', [['tanggal', 'Tanggal', 'date'], ['omzet', 'Omzet', 'money']]],
   ['Kategori menu paling laris', [['nama_kategori', 'Kategori'], ['jumlah_terjual', 'Jumlah terjual', 'number']]],
   ['Lima pelanggan paling sering memesan', [['nama_pelanggan', 'Pelanggan'], ['jumlah_pesanan', 'Jumlah pesanan', 'number']]],
-  ['Jumlah pesanan berdasarkan status', [['status', 'Status', 'label'], ['jumlah_pesanan', 'Jumlah pesanan', 'number']]],
-  ['Perbandingan dine-in dan takeaway', [['jenis_pesanan', 'Jenis pesanan', 'label'], ['jumlah_pesanan', 'Jumlah pesanan', 'number']]],
+  ['Pesanan belum selesai lebih dari 2 hari', [['id', 'ID', 'number'], ['order_code', 'Kode Pesanan'], ['status', 'Status', 'label'], ['created_at', 'Waktu Pesanan', 'datetime'], ['hari_tertahan', 'Hari Tertahan', 'decimal']]],
+  ['Distribusi pesanan per status', [['status', 'Status', 'label'], ['jumlah_pesanan', 'Jumlah pesanan', 'number']]],
   ['Metode pembayaran paling populer', [['metode_pembayaran', 'Metode pembayaran', 'label'], ['jumlah_pembayaran', 'Jumlah pembayaran', 'number']]],
   ['Menu dengan rating tertinggi', [['nama_menu', 'Menu'], ['rata_rata_rating', 'Rata-rata rating', 'rating'], ['jumlah_ulasan', 'Jumlah ulasan', 'number']]],
 ];
@@ -21,7 +21,9 @@ function format(value, type) {
   if (type === 'money') return rupiah(value);
   if (type === 'number') return new Intl.NumberFormat('id-ID').format(Number(value));
   if (type === 'rating') return Number(value).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (type === 'decimal') return `${Number(value).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} hari`;
   if (type === 'date') return dateFormat.format(new Date(`${value}T12:00:00+07:00`));
+  if (type === 'datetime') return `${timeFormat.format(new Date(value))} WIB`;
   if (type === 'label') return labels[value] || value;
   return value;
 }
@@ -106,7 +108,7 @@ export default function AnalyticsDashboard() {
             <table className="w-full text-left text-sm" aria-labelledby={`report-${index + 1}`}>
               <thead className="sticky top-0 bg-neutral-800 text-neutral-200"><tr>{columns.map(([key, label]) => <th scope="col" key={key} className="whitespace-nowrap p-3">{label}</th>)}</tr></thead>
               <tbody className="divide-y divide-neutral-800">
-                {rows?.map((row, rowIndex) => <tr key={rowIndex}>{columns.map(([key, , type]) => <td key={key} className={`p-3 ${['money', 'number', 'rating'].includes(type) ? 'whitespace-nowrap tabular-nums' : ''}`}>{format(row[key], type)}</td>)}</tr>)}
+                {rows?.map((row, rowIndex) => <tr key={rowIndex}>{columns.map(([key, , type]) => <td key={key} className={`p-3 ${['money', 'number', 'rating', 'decimal'].includes(type) ? 'whitespace-nowrap tabular-nums' : ''}`}>{format(row[key], type)}</td>)}</tr>)}
                 {(!rows || rows.length === 0) && <tr><td colSpan={columns.length} className="p-4 text-neutral-400">{rows ? 'Belum ada data untuk analisis ini.' : error ? 'Data belum tersedia.' : 'Memuat...'}</td></tr>}
               </tbody>
             </table>

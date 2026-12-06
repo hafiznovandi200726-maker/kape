@@ -54,3 +54,17 @@ export async function simpanPesanan(dataPesanan) {
         body: JSON.stringify(dataPesanan)
     });
 }
+
+export async function ambilUlasanMenu(productId) {
+    return await apiRequest(`/api/reviews?product_id=${encodeURIComponent(productId)}`);
+}
+
+export async function kirimUlasanMenu(dataUlasan) {
+    return await apiRequest('/api/reviews', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(dataUlasan)
+    });
+}

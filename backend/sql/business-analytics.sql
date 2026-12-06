@@ -2,28 +2,22 @@
 -- UAS BASIS DATA
 -- ====================================================================================
 -- Judul Proyek : Cafe DoiKu
--- Lab          : Belum dikonfirmasi
+-- Lab          : Lab 5 dan 6
 -- Anggota      : (NIM | Nama Lengkap)
---   1. 251401039 | Tengku Hafiz Novandi
---   2. 251401048 | Maria Mekaliani Br Sinulingga
---   3. 251401060 | Yehezkiel Saragih
---   4. 251401096 | Muzayyan Hafizh Nasution
---   5. 251401105 | Raduola Ginting
---   6. 251401129 | Dimas Daffa Fahreza
--- Ketua belum dikonfirmasi.
+--   1. [251401105 | Raduola Ginting] (Ketua)
+--   2. [251401039 | Tengku Hafiz Novandi]
+--   3. [251401048 | Maria Mekaliani Br Sinulingga]
+--   4. [251401060 | Yehezkiel Saragih]
+--   5. [251401096 | Muzayyan Hafizh Nasution]
+--   6. [251401129 | Dimas Daffa Fahreza]
 -- ====================================================================================
--- HASIL SIMULASI: 2 Desember 2026, database awal kosong, file SIM200.
--- Dihitung dengan SQLite setelah adaptasi ekspresi tanggal PostgreSQL.
--- Menu tambahan tanpa transaksi/ulasan tidak mengubah hasil.
+
 -- PETUNJUK
 --   - Minimal 10 query: OVERVIEW minimal 3, komponen lain minimal 1.
 --   - QUERY 8 sampai 10 bebas: isi komponennya sendiri sesuai kebutuhan website.
 --   - Lengkapi identitas lab, ketua, dan hasil query sebelum dikumpulkan.
 --   - HASIL diisi dengan output query, maksimal 10 baris pertama.
 --   - Query lebih dari 10 ditulis setelah QUERY 10 (lihat bagian paling bawah).
---   - Omzet dihitung dari orders.total dengan status completed, bukan laba atau arus kas.
---   - Query 1 sampai 3 menggunakan bulan berjalan; query lainnya seluruh riwayat.
---   - Sintaks PostgreSQL; tidak mengubah data.
 -- ====================================================================================
 
 
@@ -41,7 +35,7 @@ WHERE status = 'completed'
 
 -- HASIL   :
 -- total_omzet
--- 482000.00
+-- 818000.00
 
 
 -- ------------------------------------------------------------------------------------
@@ -58,7 +52,7 @@ WHERE status = 'completed'
 
 -- HASIL   :
 -- jumlah_pesanan
--- 8
+-- 18
 
 
 -- ------------------------------------------------------------------------------------
@@ -75,41 +69,36 @@ WHERE status = 'completed'
 
 -- HASIL   :
 -- rata_rata_transaksi
--- 60250.00
+-- 45444.44
 
 
 -- ------------------------------------------------------------------------------------
 -- [QUERY 4] TREND
 -- ------------------------------------------------------------------------------------
--- JUDUL   : Omzet penjualan harian
+-- JUDUL   : Omzet penjualan bulanan
 -- MASALAH : Pemilik ingin mengetahui perubahan omzet dari hari ke hari.
 
-SELECT CAST(created_at AS DATE) AS tanggal,
-       SUM(total) AS omzet
+SELECT
+    EXTRACT(MONTH FROM created_at) AS bulan,
+    SUM(total) AS omzet
 FROM orders
 WHERE status = 'completed'
-GROUP BY CAST(created_at AS DATE)
-ORDER BY tanggal;
+GROUP BY EXTRACT(MONTH FROM created_at)
+ORDER BY bulan;
 
 -- HASIL   :
--- tanggal | omzet
--- 2026-09-09 | 67000.00
--- 2026-09-15 | 28000.00
--- 2026-09-21 | 66000.00
--- 2026-09-24 | 23000.00
--- 2026-09-27 | 48000.00
--- 2026-09-30 | 51000.00
--- 2026-10-06 | 22000.00
--- 2026-10-09 | 39000.00
--- 2026-10-12 | 54000.00
--- 2026-10-15 | 100000.00
+-- bulan | omzet
+-- 9     | 283000.00
+-- 10    | 499000.00
+-- 11    | 574000.00
+-- 12    | 818000.00
 
 
 -- ------------------------------------------------------------------------------------
 -- [QUERY 5] CATEGORY
 -- ------------------------------------------------------------------------------------
 -- JUDUL   : Kategori menu paling laris
--- MASALAH : Pemilik ingin mengetahui kategori menu yang paling diminati untuk memprioritaskan bahan baku.
+-- MASALAH : Pemilik ingin mengetahui kategori menu yang paling diminati untuk memprioritaskan bahan baku dan stok.
 
 SELECT c.name AS nama_kategori,
        SUM(oi.quantity) AS jumlah_terjual
@@ -123,9 +112,10 @@ ORDER BY jumlah_terjual DESC, c.id;
 
 -- HASIL   :
 -- nama_kategori | jumlah_terjual
--- Camilan | 21
--- Makanan | 19
--- Dessert | 18
+-- Makanan | 25
+-- Camilan | 24
+-- Dessert | 23
+-- Minuman | 20
 
 
 -- ------------------------------------------------------------------------------------
@@ -145,49 +135,53 @@ LIMIT 5;
 
 -- HASIL   :
 -- nama_pelanggan | jumlah_pesanan
--- Andi Pratama | 3
--- Rizky Nasution | 3
--- Nabila Putri | 3
--- Dinda Maharani | 2
--- Siti Aisyah | 2
+-- Andi Pratama   | 6
+-- Rizky Nasution | 5
+-- Nabila Putri   | 5
+-- Dinda Maharani | 4
+-- Siti Aisyah    | 4
 
 
 -- ------------------------------------------------------------------------------------
 -- [QUERY 7] STATUS OPERASIONAL
 -- ------------------------------------------------------------------------------------
--- JUDUL   : Jumlah pesanan berdasarkan status
--- MASALAH : Admin ingin memantau jumlah pesanan pending, processing, completed, dan cancelled.
+-- JUDUL   : Pesanan belum selesai lebih dari 2 hari
+-- MASALAH : Admin ingin mengetahui pesanan berstatus pending atau processing yang tertahan lebih dari 2 hari agar segera ditindaklanjuti
 
-SELECT status, COUNT(*) AS jumlah_pesanan
+SELECT id,
+       order_code,
+       status,
+       created_at,
+       ROUND((EXTRACT(EPOCH FROM (NOW() - created_at)) / 86400)::numeric, 1) AS hari_tertahan
 FROM orders
-GROUP BY status
-ORDER BY jumlah_pesanan DESC;
+WHERE status IN ('pending', 'processing')
+  AND NOW() - created_at > INTERVAL '2 days'
+ORDER BY created_at ASC;
 
 -- HASIL   :
--- status | jumlah_pesanan
--- completed | 30
--- processing | 2
--- pending | 2
--- cancelled | 2
+-- 35 | SIM200-DK-03... | processing | 2026-09-12 11:58:00 | 83.2
+-- 33 | SIM200-DK-03... | pending    | 2026-09-18 20:44:00 | 76.8
+-- 18 | SIM200-DK-01... | processing | 2026-11-02 16:59:00 | 31.9
+-- 15 | SIM200-DK-01... | pending    | 2026-11-11 13:38:00 | 23.1
 
 
 -- ------------------------------------------------------------------------------------
 -- [QUERY 8] LAYANAN
 -- ------------------------------------------------------------------------------------
--- JUDUL   : Perbandingan dine-in dan takeaway
--- MASALAH : Pemilik ingin mengetahui jenis layanan yang paling sering digunakan.
+-- JUDUL   : Distribusi pesanan per status
+-- MASALAH : Pemilik dan admin ingin melihat sebaran jumlah pesanan di tiap status alur transaksi
 
-SELECT order_type AS jenis_pesanan,
+SELECT status,
        COUNT(*) AS jumlah_pesanan
 FROM orders
-WHERE status = 'completed'
-GROUP BY order_type
-ORDER BY jumlah_pesanan DESC;
+GROUP BY status
+ORDER BY jumlah_pesanan DESC, status;
 
 -- HASIL   :
--- jenis_pesanan | jumlah_pesanan
--- dine_in | 20
--- takeaway | 10
+-- completed | 43
+-- cancelled | 3
+-- pending   | 3
+-- processing| 2
 
 
 -- ------------------------------------------------------------------------------------
@@ -235,4 +229,3 @@ ORDER BY rata_rata_rating DESC, jumlah_ulasan DESC, p.id;
 -- Kopi Susu | 3.33 | 3
 -- Nasi Goreng | 3.00 | 1
 -- Ayam Geprek | 3.00 | 1
-

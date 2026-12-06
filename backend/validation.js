@@ -89,6 +89,57 @@ function validatePesananPayload(body) {
   };
 }
 
+function validateReviewPayload(body) {
+  const {
+    product_id: productIdRaw,
+    nama_pelanggan: namaPelanggan,
+    email,
+    rating: ratingRaw,
+    comment,
+  } = body || {};
+
+  const productId = String(productIdRaw ?? '');
+  if (!/^\d+$/.test(productId) || BigInt(productId) <= 0n) {
+    return { error: 'ID menu tidak valid.' };
+  }
+
+  if (
+    typeof namaPelanggan !== 'string' ||
+    !namaPelanggan.trim() ||
+    namaPelanggan.trim().length > 100
+  ) {
+    return { error: 'Nama wajib diisi (maksimal 100 karakter).' };
+  }
+
+  const trimmedEmail = typeof email === 'string' ? email.trim() : '';
+  if (trimmedEmail && !isValidEmail(trimmedEmail)) {
+    return { error: 'Format email tidak valid.' };
+  }
+
+  const rating = Number(ratingRaw);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return { error: 'Rating harus berupa bintang 1 sampai 5.' };
+  }
+
+  if (
+    typeof comment !== 'string' ||
+    !comment.trim() ||
+    comment.trim().length > 500
+  ) {
+    return { error: 'Ulasan wajib diisi (maksimal 500 karakter).' };
+  }
+
+  return {
+    data: {
+      product_id: productId,
+      nama_pelanggan: namaPelanggan.trim(),
+      email: trimmedEmail ? trimmedEmail.toLowerCase() : null,
+      rating,
+      comment: comment.trim(),
+    },
+  };
+}
+
 function isValidRegistration({ name, email, password }) {
   return typeof name === 'string'
     && name.trim().length >= 2
@@ -113,4 +164,5 @@ module.exports = {
   isValidPhone,
   isValidRegistration,
   validatePesananPayload,
+  validateReviewPayload,
 };
